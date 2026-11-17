@@ -7,7 +7,7 @@ module game_fsm (
   move_left,
   move_right,
   reset_lvl,
-  ram_q,
+  ram_q, 
   ram_addr,
   ram_data,
   ram_wren,
@@ -25,14 +25,14 @@ module game_fsm (
   input wire move_left;
   input wire move_right;
   input wire reset_lvl;
-  input wire [2:0] ram_q;
+  input wire [2:0] ram_q; //3 bit tile id coming out the RAM (Floor,Wall, Box,...)
 
-  output reg [5:0] ram_addr;
-  output reg [2:0] ram_data;
-  output reg ram_wren;
-  output reg [2:0] player_x;
-  output reg [2:0] player_y;
-  output reg [7:0] move_count;
+  output reg [5:0] ram_addr; //pick which tile on 8x8 to modify or look at
+  output reg [2:0] ram_data; // new 3 biut tile to write into ram
+  output reg ram_wren; //write enable, overwrites whatever is at ram_addr with ram_data
+  output reg [2:0] player_x; //curr horizontal column
+  output reg [2:0] player_y; //curr vertical column
+  output reg [7:0] move_count; 
   output reg level_won;
   output reg redraw_req;
 
@@ -49,39 +49,49 @@ module game_fsm (
   parameter INIT_PLAYER_X = 3'd2;
   parameter INIT_PLAYER_Y = 3'd4;
 
-  parameter S_WAIT_INPUT = 3'd0;
-  parameter S_READ_ADJ1 = 3'd1;
-  parameter S_WAIT_ADJ1 = 3'd2;
-  parameter S_READ_ADJ2 = 3'd3;
-  parameter S_WAIT_ADJ2 = 3'd4;
-  parameter S_UPDATE_MAP = 3'd5;
-  parameter S_CHECK_WIN = 3'd6;
-  parameter S_RESET_LVL = 3'd7;
+  parameter S_WAIT_INPUT = 4'd0;
+  parameter S_READ_ADJ1 = 4'd1;
+  parameter S_WAIT_ADJ1 = 4'd2;
+  parameter S_EVAL_ADJ1 = 4'd3;
+  parameter S_READ_ADJ2 = 4'd4;
+  parameter S_WAIT_ADJ2 = 4'd5;
+  parameter S_UPDATE_MAP = 4'd6;
+  parameter S_CHECK_WIN = 4'd7;
+  parameter S_RESET_LVL = 4'd8;
 
-  reg [2:0] y_Q, Y_D;
+  reg [3:0] y_Q, Y_D;
   reg signed [2:0] dx, dy;
+  wire [2:0] next_x = player_x + dx[2:0];
+  wire [2:0] next_y = player_y + dy[2:0];
 
   always @(*)
   begin: state_table
     Y_D = y_Q;
     case (y_Q)
       S_WAIT_INPUT: begin
-        // wait for move or reset pulse
+        if(move_up || move_down || move_left || move_right) 
+          Y_D = S_READ_ADJ1;
       end
-      S_READ_ADJ1: begin
-        // read target tile at player + (dx, dy)
+      S_READ_ADJ1: begin //we need S_read and S_wait because we need two clock cycles(ram_addr+sram internal flip flops)
+        Y_D = S_WAIT_ADJ1;
       end
       S_WAIT_ADJ1: begin
-        // check wall vs box vs floor
+        Y_D = S_EVAL_ADJ1;
       end
-      S_READ_ADJ2: begin
+      S_EVAL_ADJ1: begin
+        if (ram_q == TILE_FLOOR || ram_q == TILE_GOAL) 
+          Y_D = S_UPDATE_MAP; 
+        else 
+          Y_D = S_WAIT_INPUT;
+      end
+      S_READ_ADJ2: begin 
         // read tile behind box (milestone 2)
       end
       S_WAIT_ADJ2: begin
         // check if box can be pushed (milestone 2)
       end
       S_UPDATE_MAP: begin
-        // write updated tiles to map_ram
+        Y_D = S_WAIT_INPUT;
       end
       S_CHECK_WIN: begin
         // check if all goals have boxes (milestone 2)
@@ -116,6 +126,41 @@ module game_fsm (
       redraw_req <= 1'b0;
 
       // update position and memory signals here
+      case (y_Q)
+        S_WAIT_INPUT: begin
+          if (move_up) begin
+            dx <= 3'sd0;
+            dy <= -3'sd1;
+          end
+          else if (move_down) begin
+            dx <= 3'sd0;
+            dy <= 3'sd1;
+          end
+          else if (move_left) begin
+            dx <= -3'sd1;
+            dy <= 3'sd0;
+          end
+          else if (move_right) begin
+            dx <= 3'sd1;
+            dy <= 3'sd0;
+          end
+          else begin
+            dx <= 3'sd0;
+            dy <= 3'sd0;
+          end
+        end
+
+        S_READ_ADJ1: begin
+          ram_addr <= {next_y, next_x};
+        end
+
+        S_UPDATE_MAP: begin
+          player_x   <= next_x;
+          player_y   <= next_y;
+          move_count <= move_count + 8'd1;
+          redraw_req <= 1'b1;
+        end
+      endcase
     end
   end
 
