@@ -67,5 +67,25 @@ module tb_game_fsm;
 
     $finish;
   end
+// 1. Valid move right: (2,4) -> (3,4), move_count = 1
+    @(negedge Clock); move_right = 1'b1;
+    @(negedge Clock); move_right = 1'b0;
+    #100;
+
+    // 2. Valid moves left: (3,4) -> (2,4) -> (1,4), move_count = 3
+    @(negedge Clock); move_left = 1'b1;
+    @(negedge Clock); move_left = 1'b0;
+    #100;
+
+    @(negedge Clock); move_left = 1'b1;
+    @(negedge Clock); move_left = 1'b0;
+    #100;
+
+    // 3. Wall collision left: tries (0,4) which is a wall -> stays at (1,4), move_count stays 3
+    @(negedge Clock); move_left = 1'b1;
+    @(negedge Clock); move_left = 1'b0;
+    #100;
+
+    $finish;
 
 endmodule
