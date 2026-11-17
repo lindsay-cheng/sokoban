@@ -1,6 +1,6 @@
 `timescale 1ns / 1ps
 
-// testbench skeleton for game_fsm + map_ram
+// testbench for game_fsm + map_ram
 module tb_game_fsm;
 
   reg Clock;
@@ -58,16 +58,7 @@ module tb_game_fsm;
     #35;
     Reset_n = 1'b1;
 
-    // add movement and wall-collision stimulus here
-    @(negedge Clock);
-    move_right = 1'b1;
-    @(negedge Clock);
-    move_right = 1'b0;
-    #200;
-
-    $finish;
-  end
-// 1. Valid move right: (2,4) -> (3,4), move_count = 1
+    // 1. Valid move right: (2,4) -> (3,4), move_count = 1
     @(negedge Clock); move_right = 1'b1;
     @(negedge Clock); move_right = 1'b0;
     #100;
@@ -87,5 +78,6 @@ module tb_game_fsm;
     #100;
 
     $finish;
+  end
 
 endmodule
