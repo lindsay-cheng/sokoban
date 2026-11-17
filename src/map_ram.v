@@ -14,7 +14,7 @@ module map_ram (
   output reg [2:0] q;
 
   // infer M10K block RAM in Quartus initialized from level1.mif
-  (* ram_init_file = "mif/level1.mif" *) reg [2:0] mem [0:63];
+  (* ramstyle = "M10K", ram_init_file = "./mif/level1.mif" *) reg [2:0] mem [0:63];
 
 `ifdef SIMULATION
   initial begin
