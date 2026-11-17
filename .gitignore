@@ -1,0 +1,26 @@
+# Quartus build outputs
+db/
+incremental_db/
+output_files/
+greybox_tmp/
+simulation/
+*.rpt
+*.sof
+*.pof
+*.jdi
+*.pin
+*.summary
+*.smsg
+*.done
+*.qws
+*.bak
+
+# ModelSim / iverilog outputs
+work/
+vsim.wlf
+transcript
+*.vvp
+*.vcd
+
+# macOS
+.DS_Store
