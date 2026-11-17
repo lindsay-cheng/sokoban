@@ -40,10 +40,10 @@ module keyboard_decoder (
     Y_D = y_Q;
     case (y_Q)
       S_IDLE: begin
-        // check for 0xF0 break code
+        // YOUR CODE: if a new byte arrives (received_data_en) and it is KEY_BREAK (0xF0), go to S_BREAK
       end
       S_BREAK: begin
-        // skip released key byte
+        // YOUR CODE: once the next byte arrives (received_data_en), ignore it and go back to S_IDLE
       end
       default: Y_D = S_IDLE;
     endcase
@@ -70,13 +70,16 @@ module keyboard_decoder (
     end
     else
     begin
+      // defaults back to 0 every cycle so any pulse only lasts 1 clock
       move_up <= 1'b0;
       move_down <= 1'b0;
       move_left <= 1'b0;
       move_right <= 1'b0;
       reset_lvl <= 1'b0;
 
-      // decode received_data here
+      // YOUR CODE: when in S_IDLE and received_data_en is high,
+      // check received_data with a case statement (KEY_W, KEY_A, KEY_S, KEY_D, KEY_R)
+      // and set the matching output <= 1'b1
     end
   end
 

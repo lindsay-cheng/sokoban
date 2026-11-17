@@ -69,16 +69,18 @@ module vga_renderer (
     Y_D = y_Q;
     case (y_Q)
       S_IDLE: begin
-        // wait for start_draw
+        // YOUR CODE: if start_draw is 1, go to S_READ_TILE
       end
       S_READ_TILE: begin
-        // wait 1 cycle for ram read
+        // YOUR CODE: wait 1 clock for map_ram to output tile_id, then go to S_DRAW_PIX
       end
       S_DRAW_PIX: begin
-        // loop through pixels and tiles
+        // YOUR CODE: stay in S_DRAW_PIX until pix_x == TILE_SIZE-1 and pix_y == TILE_SIZE-1.
+        // when the 12x12 tile finishes: if tile_x == 7 and tile_y == 7 go to S_DONE,
+        // else go to S_READ_TILE to fetch the next tile
       end
       S_DONE: begin
-        // finished drawing frame
+        // YOUR CODE: go back to S_IDLE
       end
       default: Y_D = S_IDLE;
     endcase
@@ -106,7 +108,25 @@ module vga_renderer (
       vga_plot <= 1'b0;
       draw_done <= 1'b0;
 
-      // update counters and pixel outputs here
+      case (y_Q)
+        S_IDLE: begin
+          // YOUR CODE: on start_draw, clear tile_x, tile_y, pix_x, pix_y to 0
+          // and set ram_addr <= 6'd0
+        end
+        S_READ_TILE: begin
+          // YOUR CODE: clear pix_x and pix_y to 0 while ram_q/tile_id loads
+        end
+        S_DRAW_PIX: begin
+          // YOUR CODE:
+          // 1) drive vga_x, vga_y (using X_OFFSET, Y_OFFSET, TILE_SIZE), vga_color <= tile_color, vga_plot <= 1'b1
+          // 2) increment pix_x (0..11), then pix_y (0..11)
+          // 3) when a 12x12 tile finishes, advance tile_x (0..7) and tile_y (0..7)
+          //    and update ram_addr <= {next_tile_y, next_tile_x} for the next S_READ_TILE
+        end
+        S_DONE: begin
+          // YOUR CODE: set draw_done <= 1'b1
+        end
+      endcase
     end
   end
 
