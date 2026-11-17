@@ -48,7 +48,7 @@ module vga_renderer (
   reg [2:0] tile_x, tile_y;
   reg [3:0] pix_x, pix_y;
 
-  // solid tile colors for milestone 1
+  // map tile type to 3-bit RGB color
   reg [2:0] tile_color;
   always @(*)
   begin: color_lookup
@@ -64,28 +64,40 @@ module vga_renderer (
     endcase
   end
 
+  // next-state logic for tile fetch and pixel sweep
   always @(*)
   begin: state_table
     Y_D = y_Q;
     case (y_Q)
       S_IDLE: begin
-        // YOUR CODE: if start_draw is 1, go to S_READ_TILE
+        if (start_draw == 1'b1)
+          Y_D = S_READ_TILE;
+        else
+          Y_D = S_IDLE;
       end
       S_READ_TILE: begin
-        // YOUR CODE: wait 1 clock for map_ram to output tile_id, then go to S_DRAW_PIX
+        // wait one cycle for synchronous map_ram read
+        Y_D = S_DRAW_PIX;
       end
       S_DRAW_PIX: begin
-        // YOUR CODE: stay in S_DRAW_PIX until pix_x == TILE_SIZE-1 and pix_y == TILE_SIZE-1.
-        // when the 12x12 tile finishes: if tile_x == 7 and tile_y == 7 go to S_DONE,
-        // else go to S_READ_TILE to fetch the next tile
+        if (pix_x == TILE_SIZE - 4'd1 && pix_y == TILE_SIZE - 4'd1)
+        begin
+          if (tile_x == 3'd7 && tile_y == 3'd7)
+            Y_D = S_DONE;
+          else
+            Y_D = S_READ_TILE;
+        end
+        else
+          Y_D = S_DRAW_PIX;
       end
       S_DONE: begin
-        // YOUR CODE: go back to S_IDLE
+        Y_D = S_IDLE;
       end
       default: Y_D = S_IDLE;
     endcase
   end
 
+  // state flip-flops, nested counters, and VGA outputs
   always @(posedge Clock)
   begin: datapath_regs
     if (Reset_n == 1'b0)
@@ -110,21 +122,51 @@ module vga_renderer (
 
       case (y_Q)
         S_IDLE: begin
-          // YOUR CODE: on start_draw, clear tile_x, tile_y, pix_x, pix_y to 0
-          // and set ram_addr <= 6'd0
+          if (start_draw == 1'b1)
+          begin
+            tile_x <= 3'd0;
+            tile_y <= 3'd0;
+            pix_x <= 4'd0;
+            pix_y <= 4'd0;
+            ram_addr <= 6'd0;
+          end
         end
         S_READ_TILE: begin
-          // YOUR CODE: clear pix_x and pix_y to 0 while ram_q/tile_id loads
+          pix_x <= 4'd0;
+          pix_y <= 4'd0;
         end
         S_DRAW_PIX: begin
-          // YOUR CODE:
-          // 1) drive vga_x, vga_y (using X_OFFSET, Y_OFFSET, TILE_SIZE), vga_color <= tile_color, vga_plot <= 1'b1
-          // 2) increment pix_x (0..11), then pix_y (0..11)
-          // 3) when a 12x12 tile finishes, advance tile_x (0..7) and tile_y (0..7)
-          //    and update ram_addr <= {next_tile_y, next_tile_x} for the next S_READ_TILE
+          vga_x <= X_OFFSET + ({5'd0, tile_x} * {4'd0, TILE_SIZE}) + {4'd0, pix_x};
+          vga_y <= Y_OFFSET + ({4'd0, tile_y} * {3'd0, TILE_SIZE}) + {3'd0, pix_y};
+          vga_color <= tile_color;
+          vga_plot <= 1'b1;
+
+          if (pix_x == TILE_SIZE - 4'd1)
+          begin
+            pix_x <= 4'd0;
+            if (pix_y == TILE_SIZE - 4'd1)
+            begin
+              pix_y <= 4'd0;
+              if (tile_x == 3'd7)
+              begin
+                tile_x <= 3'd0;
+                tile_y <= tile_y + 3'd1;
+                ram_addr <= {tile_y + 3'd1, 3'd0};
+              end
+              else
+              begin
+                tile_x <= tile_x + 3'd1;
+                ram_addr <= {tile_y, tile_x + 3'd1};
+              end
+            end
+            else
+              pix_y <= pix_y + 4'd1;
+          end
+          else
+            pix_x <= pix_x + 4'd1;
         end
         S_DONE: begin
-          // YOUR CODE: set draw_done <= 1'b1
+          draw_done <= 1'b1;
         end
       endcase
     end

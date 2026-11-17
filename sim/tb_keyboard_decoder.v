@@ -1,6 +1,6 @@
 `timescale 1ns / 1ps
 
-// testbench skeleton for keyboard_decoder
+// testbench for keyboard_decoder
 module tb_keyboard_decoder;
 
   reg Clock;
@@ -9,6 +9,8 @@ module tb_keyboard_decoder;
   reg received_data_en;
 
   wire move_up, move_down, move_left, move_right, reset_lvl;
+
+  integer errors;
 
   keyboard_decoder dut (
     .Clock(Clock),
@@ -26,15 +28,32 @@ module tb_keyboard_decoder;
   initial Clock = 1'b0;
   always #10 Clock = ~Clock;
 
-  // helper task to send one byte from PS2_Controller
-  task send_byte;
+  // send one scan code byte and check outputs on the next two clocks
+  task send_and_check;
     input [7:0] byte_val;
+    input [4:0] expected;
+    input [8*16-1:0] label;
     begin
       @(negedge Clock);
       received_data = byte_val;
       received_data_en = 1'b1;
+      @(posedge Clock);
+      #1;
+      if ({move_up, move_left, move_down, move_right, reset_lvl} !== expected)
+      begin
+        $display("FAIL %0s: got %b expected %b at %0t", label,
+                 {move_up, move_left, move_down, move_right, reset_lvl}, expected, $time);
+        errors = errors + 1;
+      end
       @(negedge Clock);
       received_data_en = 1'b0;
+      @(posedge Clock);
+      #1;
+      if ({move_up, move_left, move_down, move_right, reset_lvl} !== 5'b00000)
+      begin
+        $display("FAIL %0s pulse lasted >1 cycle at %0t", label, $time);
+        errors = errors + 1;
+      end
     end
   endtask
 
@@ -42,19 +61,37 @@ module tb_keyboard_decoder;
     $dumpfile("tb_keyboard_decoder.vcd");
     $dumpvars(0, tb_keyboard_decoder);
 
+    errors = 0;
     Reset_n = 1'b0;
     received_data = 8'h00;
     received_data_en = 1'b0;
     #35;
     Reset_n = 1'b1;
 
-    // test W press and release, add A/S/D/R tests below
-    send_byte(8'h1D);
-    #40;
-    send_byte(8'hF0);
-    send_byte(8'h1D);
-    #40;
+    // W press then release (0xF0, 0x1D)
+    send_and_check(8'h1D, 5'b10000, "W_make");
+    send_and_check(8'hF0, 5'b00000, "W_break_prefix");
+    send_and_check(8'h1D, 5'b00000, "W_break_code");
 
+    // A press then release
+    send_and_check(8'h1C, 5'b01000, "A_make");
+    send_and_check(8'hF0, 5'b00000, "A_break_prefix");
+    send_and_check(8'h1C, 5'b00000, "A_break_code");
+
+    // S, D, R presses
+    send_and_check(8'h1B, 5'b00100, "S_make");
+    send_and_check(8'h23, 5'b00010, "D_make");
+    send_and_check(8'h2D, 5'b00001, "R_make");
+
+    // unrecognized key should produce no pulse
+    send_and_check(8'h5A, 5'b00000, "Enter_ignored");
+
+    if (errors == 0)
+      $display("PASS keyboard_decoder: all tests passed");
+    else
+      $display("FAIL keyboard_decoder: %0d errors", errors);
+
+    #20;
     $finish;
   end
 

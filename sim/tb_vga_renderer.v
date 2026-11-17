@@ -1,6 +1,6 @@
 `timescale 1ns / 1ps
 
-// testbench skeleton for vga_renderer + map_ram
+// testbench for vga_renderer + map_ram
 module tb_vga_renderer;
 
   reg Clock;
@@ -13,6 +13,9 @@ module tb_vga_renderer;
   wire [6:0] vga_y;
   wire [2:0] vga_color;
   wire vga_plot, draw_done;
+
+  integer pixel_count;
+  integer errors;
 
   map_ram u_ram (
     .address(ram_addr),
@@ -39,21 +42,74 @@ module tb_vga_renderer;
   initial Clock = 1'b0;
   always #10 Clock = ~Clock;
 
+  // track every plotted pixel and spot-check key coordinates
+  always @(posedge Clock)
+  begin
+    if (vga_plot == 1'b1)
+    begin
+      pixel_count = pixel_count + 1;
+      if (vga_x < 8'd32 || vga_x > 8'd127 || vga_y < 7'd12 || vga_y > 7'd107)
+      begin
+        $display("FAIL out of bounds: (%0d, %0d)", vga_x, vga_y);
+        errors = errors + 1;
+      end
+      // top-left wall tile (0,0) -> (32,12) should be white (3'b111)
+      if (vga_x == 8'd32 && vga_y == 7'd12 && vga_color !== 3'b111)
+      begin
+        $display("FAIL wall (0,0) color=%b", vga_color);
+        errors = errors + 1;
+      end
+      // player at tile (2,4) -> x=32+24=56, y=12+48=60 should be cyan (3'b011)
+      if (vga_x == 8'd56 && vga_y == 7'd60 && vga_color !== 3'b011)
+      begin
+        $display("FAIL player (2,4) color=%b", vga_color);
+        errors = errors + 1;
+      end
+      // box at tile (4,2) -> x=32+48=80, y=12+24=36 should be red (3'b100)
+      if (vga_x == 8'd80 && vga_y == 7'd36 && vga_color !== 3'b100)
+      begin
+        $display("FAIL box (4,2) color=%b", vga_color);
+        errors = errors + 1;
+      end
+      // goal at tile (2,2) -> x=32+24=56, y=12+24=36 should be yellow (3'b110)
+      if (vga_x == 8'd56 && vga_y == 7'd36 && vga_color !== 3'b110)
+      begin
+        $display("FAIL goal (2,2) color=%b", vga_color);
+        errors = errors + 1;
+      end
+    end
+  end
+
   initial begin
     $dumpfile("tb_vga_renderer.vcd");
     $dumpvars(0, tb_vga_renderer);
 
+    pixel_count = 0;
+    errors = 0;
     Reset_n = 1'b0;
     start_draw = 1'b0;
     #35;
     Reset_n = 1'b1;
 
-    // trigger a frame draw and verify tile coordinates
+    // start one full 8x8 frame draw and wait for draw_done
     @(negedge Clock);
     start_draw = 1'b1;
     @(negedge Clock);
     start_draw = 1'b0;
-    #2000;
+
+    @(posedge draw_done);
+    #40;
+
+    if (pixel_count !== 9216)
+    begin
+      $display("FAIL pixel_count=%0d expected 9216", pixel_count);
+      errors = errors + 1;
+    end
+
+    if (errors == 0)
+      $display("PASS vga_renderer: %0d pixels drawn, all checks passed", pixel_count);
+    else
+      $display("FAIL vga_renderer: %0d errors", errors);
 
     $finish;
   end

@@ -1,4 +1,4 @@
-// PS/2 keyboard decoder for WASD and R
+// decodes PS/2 set-2 scan codes into single-cycle pulses
 module keyboard_decoder (
   Clock,
   Reset_n,
@@ -35,20 +35,31 @@ module keyboard_decoder (
 
   reg y_Q, Y_D;
 
+  // next-state logic to filter 0xF0 key-release bytes
+  // reads y_Q (curr state) and writes Y_D (next state)
   always @(*)
   begin: state_table
     Y_D = y_Q;
     case (y_Q)
-      S_IDLE: begin
-        // YOUR CODE: if a new byte arrives (received_data_en) and it is KEY_BREAK (0xF0), go to S_BREAK
+      S_IDLE: begin // eq 0
+        if (received_data_en == 1'b1 && received_data == KEY_BREAK) // if new byte arrived and user just let go of key
+          Y_D = S_BREAK;
+        else // otherwise no new byte arrived
+          Y_D = S_IDLE;
       end
-      S_BREAK: begin
-        // YOUR CODE: once the next byte arrives (received_data_en), ignore it and go back to S_IDLE
+      S_BREAK: begin // eq 1
+        if (received_data_en == 1'b1) // ignore next input byte
+          Y_D = S_IDLE;
+        else // otherwise no new byte arrived
+          Y_D = S_BREAK;
       end
       default: Y_D = S_IDLE;
     endcase
   end
 
+  // state flip-flop with synchronous active-low reset
+  // memory
+  // reads Y_D and writes y_Q
   always @(posedge Clock)
   begin: state_FFs
     if (Reset_n == 1'b0)
@@ -57,7 +68,7 @@ module keyboard_decoder (
       y_Q <= Y_D;
   end
 
-  // output 1-cycle movement pulses
+  // pulse matching output for one cycle on valid make code
   always @(posedge Clock)
   begin: pulse_outputs
     if (Reset_n == 1'b0)
@@ -70,16 +81,23 @@ module keyboard_decoder (
     end
     else
     begin
-      // defaults back to 0 every cycle so any pulse only lasts 1 clock
       move_up <= 1'b0;
       move_down <= 1'b0;
       move_left <= 1'b0;
       move_right <= 1'b0;
       reset_lvl <= 1'b0;
 
-      // YOUR CODE: when in S_IDLE and received_data_en is high,
-      // check received_data with a case statement (KEY_W, KEY_A, KEY_S, KEY_D, KEY_R)
-      // and set the matching output <= 1'b1
+      if (y_Q == S_IDLE && received_data_en == 1'b1)
+      begin
+        case (received_data)
+          KEY_W: move_up <= 1'b1;
+          KEY_A: move_left <= 1'b1;
+          KEY_S: move_down <= 1'b1;
+          KEY_D: move_right <= 1'b1;
+          KEY_R: reset_lvl <= 1'b1;
+          default: ;
+        endcase
+      end
     end
   end
 
