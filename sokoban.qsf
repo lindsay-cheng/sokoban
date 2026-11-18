@@ -34,11 +34,8 @@ set_global_assignment -name VERILOG_FILE vga_adapter/vga_adapter.v
 set_global_assignment -name VERILOG_FILE vga_adapter/vga_address_translator.v
 set_global_assignment -name VERILOG_FILE vga_adapter/vga_controller.v
 set_global_assignment -name VERILOG_FILE src/sokoban_top.v
-set_global_assignment -name VERILOG_FILE src/keyboard_decoder.v
 set_global_assignment -name VERILOG_FILE src/vga_renderer.v
-set_global_assignment -name VERILOG_FILE src/game_fsm.v
 set_global_assignment -name VERILOG_FILE src/map_ram.v
-set_global_assignment -name VERILOG_FILE src/hex7seg.v
 
 set_global_assignment -name DEVICE_FILTER_PACKAGE FBGA
 set_global_assignment -name CYCLONEII_RESERVE_NCEO_AFTER_CONFIGURATION "USE AS REGULAR IO"

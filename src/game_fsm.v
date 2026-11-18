@@ -53,11 +53,7 @@ module game_fsm (
   parameter S_READ_ADJ1 = 4'd1;
   parameter S_WAIT_ADJ1 = 4'd2;
   parameter S_EVAL_ADJ1 = 4'd3;
-  parameter S_READ_ADJ2 = 4'd4;
-  parameter S_WAIT_ADJ2 = 4'd5;
   parameter S_UPDATE_MAP = 4'd6;
-  parameter S_CHECK_WIN = 4'd7;
-  parameter S_RESET_LVL = 4'd8;
 
   reg [3:0] y_Q, Y_D;
   reg signed [2:0] dx, dy;
@@ -84,20 +80,8 @@ module game_fsm (
         else 
           Y_D = S_WAIT_INPUT;
       end
-      S_READ_ADJ2: begin 
-        // read tile behind box (milestone 2)
-      end
-      S_WAIT_ADJ2: begin
-        // check if box can be pushed (milestone 2)
-      end
       S_UPDATE_MAP: begin
         Y_D = S_WAIT_INPUT;
-      end
-      S_CHECK_WIN: begin
-        // check if all goals have boxes (milestone 2)
-      end
-      S_RESET_LVL: begin
-        // reload map_ram from initial layout (milestone 2)
       end
       default: Y_D = S_WAIT_INPUT;
     endcase
