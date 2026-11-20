@@ -12,7 +12,7 @@ module tb_vga_renderer;
   wire [7:0] vga_x;
   wire [6:0] vga_y;
   wire [2:0] vga_color;
-  wire vga_plot, draw_done;
+  wire vga_plot, draw_done, vga_busy;
 
   integer pixel_count;
   integer errors;
@@ -35,7 +35,8 @@ module tb_vga_renderer;
     .vga_y(vga_y),
     .vga_color(vga_color),
     .vga_plot(vga_plot),
-    .draw_done(draw_done)
+    .draw_done(draw_done),
+    .vga_busy(vga_busy)
   );
 
   // 50 MHz clock (20 ns period)
@@ -47,6 +48,11 @@ module tb_vga_renderer;
   begin
     if (vga_plot == 1'b1)
     begin
+      if (vga_busy !== 1'b1)
+      begin
+        $display("FAIL vga_busy=%b while plotting, expected 1", vga_busy);
+        errors = errors + 1;
+      end
       pixel_count = pixel_count + 1;
       if (vga_x < 8'd32 || vga_x > 8'd127 || vga_y < 7'd12 || vga_y > 7'd107)
       begin
@@ -91,6 +97,12 @@ module tb_vga_renderer;
     #35;
     Reset_n = 1'b1;
 
+    if (vga_busy !== 1'b0)
+    begin
+      $display("FAIL vga_busy=%b after reset, expected 0", vga_busy);
+      errors = errors + 1;
+    end
+
     // start one full 8x8 frame draw and wait for draw_done
     @(negedge Clock);
     start_draw = 1'b1;
@@ -99,6 +111,12 @@ module tb_vga_renderer;
 
     @(posedge draw_done);
     #40;
+
+    if (vga_busy !== 1'b0)
+    begin
+      $display("FAIL vga_busy=%b after draw_done, expected 0", vga_busy);
+      errors = errors + 1;
+    end
 
     if (pixel_count !== 9216)
     begin

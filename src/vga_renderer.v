@@ -9,7 +9,8 @@ module vga_renderer (
   vga_y,
   vga_color,
   vga_plot,
-  draw_done
+  draw_done,
+  vga_busy
 );
 
   input wire Clock;
@@ -23,6 +24,7 @@ module vga_renderer (
   output reg [2:0] vga_color;
   output reg vga_plot;
   output reg draw_done;
+  output wire vga_busy;
 
   // tile codes
   parameter TILE_FLOOR = 3'b000;
@@ -48,21 +50,16 @@ module vga_renderer (
   reg [2:0] tile_x, tile_y; // which 8x8 board square we are on (0..7)
   reg [3:0] pix_x, pix_y; // which pixel inside the 12x12 tile (0..11)
 
-  // map tile type to 3-bit RGB color
-  reg [2:0] tile_color;
-  always @(*)
-  begin: color_lookup
-    case (tile_id)
-      TILE_FLOOR: tile_color = 3'b000; // black
-      TILE_WALL: tile_color = 3'b111; // white
-      TILE_GOAL: tile_color = 3'b110; // yellow
-      TILE_BOX: tile_color = 3'b100; // red
-      TILE_BOX_GOAL: tile_color = 3'b010; // green
-      TILE_PLAYER: tile_color = 3'b011; // cyan
-      TILE_PLAYER_GOAL: tile_color = 3'b001; // blue
-      default: tile_color = 3'b000;
-    endcase
-  end
+  assign vga_busy = (y_Q != S_IDLE);
+
+  // look up 3-bit RGB pixel color from sprite ROM
+  wire [2:0] tile_color;
+  sprite_rom u_sprite (
+    .tile_id(tile_id),
+    .pix_x(pix_x),
+    .pix_y(pix_y),
+    .color(tile_color)
+  );
 
   // next-state logic for tile fetch and pixel sweep
   always @(*)
@@ -108,12 +105,12 @@ module vga_renderer (
     begin
       y_Q <= S_IDLE;
       tile_x <= 3'd0; // 0 to 7, which game square in the 8 x 8 board were on
-      tile_y <= 3'd0; // 0 to 7, which game square in the 8 x 8 board were on
+      tile_y <= 3'd0;
       pix_x <= 4'd0; // 0 to 12, which dot inside that 12 x 12 square were painting right now
-      pix_y <= 4'd0; // 0 to 12, which dot inside that 12 x 12 square were painting right now
+      pix_y <= 4'd0;
       ram_addr <= 6'd0; // fetch square # 0 to 63
       vga_x <= 8'd0; // dot on vga buffer
-      vga_y <= 7'd0; // dot on vga buffer
+      vga_y <= 7'd0;
       vga_color <= 3'd0;
       vga_plot <= 1'b0;
       draw_done <= 1'b0;
@@ -150,7 +147,7 @@ module vga_renderer (
           vga_color <= tile_color;
           vga_plot <= 1'b1;
 
-          // advance nested counters: pix_x -> pix_y -> tile_x -> tile_y
+          // advance nested counters:  pix_x -> pix_y -> tile_x -> tile_y
           if (pix_x == TILE_SIZE - 4'd1)
           begin
             pix_x <= 4'd0;

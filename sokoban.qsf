@@ -29,13 +29,20 @@
 set_global_assignment -name DEVICE 5CSEMA5F31C6
 set_global_assignment -name FAMILY "Cyclone V"
 set_global_assignment -name TOP_LEVEL_ENTITY "sokoban_top"
-set_global_assignment -name VERILOG_FILE vga_adapter/vga_pll.v
-set_global_assignment -name VERILOG_FILE vga_adapter/vga_adapter.v
-set_global_assignment -name VERILOG_FILE vga_adapter/vga_address_translator.v
-set_global_assignment -name VERILOG_FILE vga_adapter/vga_controller.v
+set_global_assignment -name VERILOG_FILE ip/vga_adapter/vga_pll.v
+set_global_assignment -name VERILOG_FILE ip/vga_adapter/vga_adapter.v
+set_global_assignment -name VERILOG_FILE ip/vga_adapter/vga_address_translator.v
+set_global_assignment -name VERILOG_FILE ip/vga_adapter/vga_controller.v
 set_global_assignment -name VERILOG_FILE src/sokoban_top.v
 set_global_assignment -name VERILOG_FILE src/vga_renderer.v
 set_global_assignment -name VERILOG_FILE src/map_ram.v
+set_global_assignment -name VERILOG_FILE ip/ps2/PS2_Controller.v
+set_global_assignment -name VERILOG_FILE ip/ps2/Altera_UP_PS2_Data_In.v
+set_global_assignment -name VERILOG_FILE ip/ps2/Altera_UP_PS2_Command_Out.v
+set_global_assignment -name VERILOG_FILE src/keyboard_decoder.v
+set_global_assignment -name VERILOG_FILE src/game_fsm.v
+set_global_assignment -name VERILOG_FILE src/level1_rom.v
+set_global_assignment -name VERILOG_FILE src/sprite_rom.v
 
 set_global_assignment -name DEVICE_FILTER_PACKAGE FBGA
 set_global_assignment -name CYCLONEII_RESERVE_NCEO_AFTER_CONFIGURATION "USE AS REGULAR IO"

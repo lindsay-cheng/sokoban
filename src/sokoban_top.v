@@ -2,6 +2,8 @@
 module sokoban_top (
   CLOCK_50,
   KEY,
+  PS2_CLK,
+  PS2_DAT,
   LEDR,
   VGA_R,
   VGA_G,
@@ -15,6 +17,8 @@ module sokoban_top (
 
   input wire CLOCK_50;
   input wire [3:0] KEY;
+  inout wire PS2_CLK;
+  inout wire PS2_DAT;
   output wire [9:0] LEDR;
   output wire [7:0] VGA_R;
   output wire [7:0] VGA_G;
@@ -28,15 +32,83 @@ module sokoban_top (
   wire reset_n;
   assign reset_n = KEY[0];
 
-  wire [5:0] vga_ram_addr;
-  wire [2:0] ram_q;
+  // PS/2 controller and keyboard decoder
+  wire [7:0] ps2_data;
+  wire ps2_en;
+  wire move_up, move_down, move_left, move_right, reset_lvl;
+
+  PS2_Controller u_ps2 (
+    .CLOCK_50(CLOCK_50),
+    .reset(~reset_n),
+    .the_command(8'd0),
+    .send_command(1'b0),
+    .PS2_CLK(PS2_CLK),
+    .PS2_DAT(PS2_DAT),
+    .command_was_sent(),
+    .error_communication_timed_out(),
+    .received_data(ps2_data),
+    .received_data_en(ps2_en)
+  );
+
+  keyboard_decoder u_kbd (
+    .Clock(CLOCK_50),
+    .Reset_n(reset_n),
+    .received_data(ps2_data),
+    .received_data_en(ps2_en),
+    .move_up(move_up),
+    .move_down(move_down),
+    .move_left(move_left),
+    .move_right(move_right),
+    .reset_lvl(reset_lvl)
+  );
+
+  // Level 1 ROM, Map RAM, and 2-to-1 RAM mux controlled by vga_busy
+  wire [5:0] rom_addr;
+  wire [2:0] rom_q;
+  wire [5:0] vga_ram_addr, game_ram_addr, ram_addr;
+  wire [2:0] game_ram_data, ram_q;
+  wire game_ram_wren, ram_wren;
+  wire vga_busy;
+  wire level_won, redraw_req;
+
+  level1_rom u_rom (
+    .address(rom_addr),
+    .clock(CLOCK_50),
+    .q(rom_q)
+  );
+
+  assign ram_addr = vga_busy ? vga_ram_addr : game_ram_addr;
+  assign ram_wren = vga_busy ? 1'b0 : game_ram_wren;
 
   map_ram u_ram (
-    .address(vga_ram_addr),
+    .address(ram_addr),
     .clock(CLOCK_50),
-    .data(3'd0),
-    .wren(1'b0),
+    .data(game_ram_data),
+    .wren(ram_wren),
     .q(ram_q)
+  );
+
+  // game FSM
+  game_fsm u_game (
+    .Clock(CLOCK_50),
+    .Reset_n(reset_n),
+    .move_up(move_up),
+    .move_down(move_down),
+    .move_left(move_left),
+    .move_right(move_right),
+    .reset_lvl(reset_lvl),
+    .vga_busy(vga_busy),
+    .ram_q(ram_q),
+    .ram_addr(game_ram_addr),
+    .ram_data(game_ram_data),
+    .ram_wren(game_ram_wren),
+    .rom_q(rom_q),
+    .rom_addr(rom_addr),
+    .player_x(),
+    .player_y(),
+    .move_count(),
+    .level_won(level_won),
+    .redraw_req(redraw_req)
   );
 
   // vga renderer and adapter
@@ -46,7 +118,7 @@ module sokoban_top (
   wire [2:0] vga_color;
   wire vga_plot, draw_done;
 
-  assign start_draw = ~KEY[1];
+  assign start_draw = redraw_req | ~KEY[1];
 
   vga_renderer u_vga_ren (
     .Clock(CLOCK_50),
@@ -58,7 +130,8 @@ module sokoban_top (
     .vga_y(vga_y),
     .vga_color(vga_color),
     .vga_plot(vga_plot),
-    .draw_done(draw_done)
+    .draw_done(draw_done),
+    .vga_busy(vga_busy)
   );
 
   vga_adapter u_vga (
@@ -81,7 +154,8 @@ module sokoban_top (
   defparam u_vga.COLOR_DEPTH = 3;
   defparam u_vga.BACKGROUND_IMAGE = "./mif/black.mif";
 
-  assign LEDR[0] = draw_done;
-  assign LEDR[9:1] = 9'd0;
+  assign LEDR[0] = level_won;
+  assign LEDR[1] = draw_done;
+  assign LEDR[9:2] = 8'd0;
 
 endmodule

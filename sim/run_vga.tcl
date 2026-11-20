@@ -2,7 +2,7 @@ quit -sim
 vlib work
 if {[file exists mif]} { file delete -force -- mif }
 file copy ../mif .
-vlog +define+SIMULATION ../src/map_ram.v ../src/vga_renderer.v tb_vga_renderer.v
+vlog +define+SIMULATION ../src/map_ram.v ../src/sprite_rom.v ../src/vga_renderer.v tb_vga_renderer.v
 vsim work.tb_vga_renderer
 add wave -radix hex /tb_vga_renderer/*
 run 200000 ns
