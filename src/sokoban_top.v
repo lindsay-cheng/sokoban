@@ -63,9 +63,9 @@ module sokoban_top (
   );
 
   // Level 1 ROM, Map RAM, and 2-to-1 RAM mux controlled by vga_busy
-  wire [5:0] rom_addr;
+  wire [7:0] rom_addr;
   wire [2:0] rom_q;
-  wire [5:0] vga_ram_addr, game_ram_addr, ram_addr;
+  wire [7:0] vga_ram_addr, game_ram_addr, ram_addr;
   wire [2:0] game_ram_data, ram_q;
   wire game_ram_wren, ram_wren;
   wire vga_busy;
@@ -115,7 +115,7 @@ module sokoban_top (
   wire start_draw;
   wire [7:0] vga_x;
   wire [6:0] vga_y;
-  wire [2:0] vga_color;
+  wire [5:0] vga_color;
   wire vga_plot, draw_done;
 
   assign start_draw = redraw_req | ~KEY[1];
@@ -151,7 +151,7 @@ module sokoban_top (
     .VGA_CLK(VGA_CLK)
   );
   defparam u_vga.RESOLUTION = "160x120";
-  defparam u_vga.COLOR_DEPTH = 3;
+  defparam u_vga.COLOR_DEPTH = 6;
   defparam u_vga.BACKGROUND_IMAGE = "./mif/black.mif";
 
   assign LEDR[0] = level_won;

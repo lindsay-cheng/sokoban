@@ -7,11 +7,11 @@ module tb_vga_renderer;
   reg Reset_n;
   reg start_draw;
 
-  wire [5:0] ram_addr;
+  wire [7:0] ram_addr;
   wire [2:0] tile_id;
   wire [7:0] vga_x;
   wire [6:0] vga_y;
-  wire [2:0] vga_color;
+  wire [5:0] vga_color;
   wire vga_plot, draw_done, vga_busy;
 
   integer pixel_count;
@@ -54,33 +54,51 @@ module tb_vga_renderer;
         errors = errors + 1;
       end
       pixel_count = pixel_count + 1;
-      if (vga_x < 8'd32 || vga_x > 8'd127 || vga_y < 7'd12 || vga_y > 7'd107)
+      if (vga_x < 8'd8 || vga_x > 8'd151 || vga_y > 7'd119)
       begin
         $display("FAIL out of bounds: (%0d, %0d)", vga_x, vga_y);
         errors = errors + 1;
       end
-      // top-left wall tile (0,0) -> (32,12) should be white (3'b111)
-      if (vga_x == 8'd32 && vga_y == 7'd12 && vga_color !== 3'b111)
+      // top-left water border (0,0) -> (8,0) should be ocean blue (6'b000111)
+      if (vga_x == 8'd8 && vga_y == 7'd0 && vga_color !== 6'b000111)
       begin
-        $display("FAIL wall (0,0) color=%b", vga_color);
+        $display("FAIL water (0,0) color=%b", vga_color);
         errors = errors + 1;
       end
-      // player at tile (2,4) -> x=32+24=56, y=12+48=60 should be cyan (3'b011)
-      if (vga_x == 8'd56 && vga_y == 7'd60 && vga_color !== 3'b011)
+      // bottom-right water corner (11,9) pixel (11,11) -> (151,119) should be 6'b000111
+      if (vga_x == 8'd151 && vga_y == 7'd119 && vga_color !== 6'b000111)
       begin
-        $display("FAIL player (2,4) color=%b", vga_color);
+        $display("FAIL water (11,9) color=%b", vga_color);
         errors = errors + 1;
       end
-      // box at tile (4,2) -> x=32+48=80, y=12+24=36 should be red (3'b100)
-      if (vga_x == 8'd80 && vga_y == 7'd36 && vga_color !== 3'b100)
+      // beach rock at tile (1,1) -> x=8+12=20, y=12 should be grey (6'b101010)
+      if (vga_x == 8'd20 && vga_y == 7'd12 && vga_color !== 6'b101010)
       begin
-        $display("FAIL box (4,2) color=%b", vga_color);
+        $display("FAIL wall (1,1) color=%b", vga_color);
         errors = errors + 1;
       end
-      // goal at tile (2,2) -> x=32+24=56, y=12+24=36 should be yellow (3'b110)
-      if (vga_x == 8'd56 && vga_y == 7'd36 && vga_color !== 3'b110)
+      // goal at tile (3,3) -> x=8+36=44, y=36 should be brown (6'b100100)
+      if (vga_x == 8'd44 && vga_y == 7'd36 && vga_color !== 6'b100100)
       begin
-        $display("FAIL goal (2,2) color=%b", vga_color);
+        $display("FAIL goal (3,3) color=%b", vga_color);
+        errors = errors + 1;
+      end
+      // box at tile (5,3) -> x=8+60=68, y=36 should be cream (6'b111110)
+      if (vga_x == 8'd68 && vga_y == 7'd36 && vga_color !== 6'b111110)
+      begin
+        $display("FAIL box (5,3) color=%b", vga_color);
+        errors = errors + 1;
+      end
+      // player at tile (3,5) -> x=8+36=44, y=60 should be green (6'b001000)
+      if (vga_x == 8'd44 && vga_y == 7'd60 && vga_color !== 6'b001000)
+      begin
+        $display("FAIL player (3,5) color=%b", vga_color);
+        errors = errors + 1;
+      end
+      // sand floor at tile (4,5) -> x=8+48=56, y=60 should be sand (6'b111101)
+      if (vga_x == 8'd56 && vga_y == 7'd60 && vga_color !== 6'b111101)
+      begin
+        $display("FAIL floor (4,5) color=%b", vga_color);
         errors = errors + 1;
       end
     end
@@ -103,7 +121,7 @@ module tb_vga_renderer;
       errors = errors + 1;
     end
 
-    // start one full 8x8 frame draw and wait for draw_done
+    // start one full 12x10 frame draw and wait for draw_done
     @(negedge Clock);
     start_draw = 1'b1;
     @(negedge Clock);
@@ -118,9 +136,9 @@ module tb_vga_renderer;
       errors = errors + 1;
     end
 
-    if (pixel_count !== 9216)
+    if (pixel_count !== 17280)
     begin
-      $display("FAIL pixel_count=%0d expected 9216", pixel_count);
+      $display("FAIL pixel_count=%0d expected 17280", pixel_count);
       errors = errors + 1;
     end
 

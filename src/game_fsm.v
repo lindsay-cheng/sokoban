@@ -32,12 +32,12 @@ module game_fsm (
   input wire [2:0] ram_q; //3 bit tile id coming out the RAM (Floor,Wall, Box,...)
   input wire [2:0] rom_q;
 
-  output reg [5:0] ram_addr; //pick which tile on 8x8 to modify or look at
+  output reg [7:0] ram_addr; //pick which tile on 12x10 to modify or look at
   output reg [2:0] ram_data; // new 3 biut tile to write into ram
   output reg ram_wren; //write enable, overwrites whatever is at ram_addr with ram_data
-  output reg [5:0] rom_addr;
-  output reg [2:0] player_x; //curr horizontal column
-  output reg [2:0] player_y; //curr vertical column
+  output reg [7:0] rom_addr;
+  output reg [3:0] player_x; //curr horizontal column
+  output reg [3:0] player_y; //curr vertical column
   output reg [7:0] move_count; 
   output reg level_won;
   output reg redraw_req;
@@ -50,10 +50,11 @@ module game_fsm (
   parameter TILE_BOX_GOAL = 3'b100;
   parameter TILE_PLAYER = 3'b101;
   parameter TILE_PLAYER_GOAL = 3'b110;
+  parameter TILE_WATER = 3'b111;
 
   // starting player position in level1
-  parameter INIT_PLAYER_X = 3'd2;
-  parameter INIT_PLAYER_Y = 3'd4;
+  parameter INIT_PLAYER_X = 4'd3;
+  parameter INIT_PLAYER_Y = 4'd5;
 
   parameter S_WAIT_INPUT = 4'd0;
   parameter S_READ_ADJ1 = 4'd1;
@@ -72,9 +73,9 @@ module game_fsm (
   parameter S_RESET_LVL  = 4'd12; // TODO:
 
   reg [3:0] y_Q, Y_D;
-  reg signed [2:0] dx, dy;
-  wire [2:0] next_x = player_x + dx[2:0];
-  wire [2:0] next_y = player_y + dy[2:0];
+  reg signed [3:0] dx, dy;
+  wire [3:0] next_x = player_x + dx[3:0];
+  wire [3:0] next_y = player_y + dy[3:0];
 
   always @(*)
   begin: state_table
@@ -123,17 +124,17 @@ module game_fsm (
     if (Reset_n == 1'b0)
     begin
       y_Q <= S_WAIT_INPUT;
-      ram_addr <= 6'd0;
+      ram_addr <= 8'd0;
       ram_data <= 3'd0;
       ram_wren <= 1'b0;
-      rom_addr <= 6'd0;
+      rom_addr <= 8'd0;
       player_x <= INIT_PLAYER_X;
       player_y <= INIT_PLAYER_Y;
       move_count <= 8'd0;
       level_won <= 1'b0;
       redraw_req <= 1'b0;
-      dx <= 3'sd0;
-      dy <= 3'sd0;
+      dx <= 4'sd0;
+      dy <= 4'sd0;
     end
     else
     begin
@@ -146,29 +147,29 @@ module game_fsm (
         S_WAIT_INPUT: begin
           if (!vga_busy && !reset_lvl) begin
             if (move_up) begin
-              dx <= 3'sd0;
-              dy <= -3'sd1;
+              dx <= 4'sd0;
+              dy <= -4'sd1;
             end
             else if (move_down) begin
-              dx <= 3'sd0;
-              dy <= 3'sd1;
+              dx <= 4'sd0;
+              dy <= 4'sd1;
             end
             else if (move_left) begin
-              dx <= -3'sd1;
-              dy <= 3'sd0;
+              dx <= -4'sd1;
+              dy <= 4'sd0;
             end
             else if (move_right) begin
-              dx <= 3'sd1;
-              dy <= 3'sd0;
+              dx <= 4'sd1;
+              dy <= 4'sd0;
             end
             else begin
-              dx <= 3'sd0;
-              dy <= 3'sd0;
+              dx <= 4'sd0;
+              dy <= 4'sd0;
             end
           end
           else begin
-            dx <= 3'sd0;
-            dy <= 3'sd0;
+            dx <= 4'sd0;
+            dy <= 4'sd0;
           end
         end
 
