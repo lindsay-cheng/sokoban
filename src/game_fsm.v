@@ -70,9 +70,12 @@ module game_fsm (
   parameter S_WRITE_NEW  = 4'd9;  // TODO:
   parameter S_WRITE_BOX  = 4'd10; // TODO:
   parameter S_CHECK_WIN  = 4'd11; // TODO:
-  parameter S_RESET_LVL  = 4'd12; // TODO:
+  parameter S_RESET_LVL  = 4'd12; // send rom address
+  parameter S_RESET_WAIT = 4'd13; // wait for rom output
+  parameter S_RESET_WRITE = 4'd14; // write rom tile into map ram
 
   reg [3:0] y_Q, Y_D;
+  reg [7:0] copy_addr; // tile being copied from level rom to map ram
   reg signed [3:0] dx, dy;
   wire [3:0] next_x = player_x + dx[3:0];
   wire [3:0] next_y = player_y + dy[3:0];
@@ -82,7 +85,8 @@ module game_fsm (
     Y_D = y_Q;
     case (y_Q)
       S_WAIT_INPUT: begin
-        if (!vga_busy)
+        // redraw_req is checked too since vga_busy goes high one cycle after it
+        if (!vga_busy && !redraw_req)
         begin
           if (reset_lvl)
             Y_D = S_RESET_LVL;
@@ -114,7 +118,15 @@ module game_fsm (
       S_WRITE_NEW:  Y_D = S_WAIT_INPUT;
       S_WRITE_BOX:  Y_D = S_WAIT_INPUT;
       S_CHECK_WIN:  Y_D = S_WAIT_INPUT;
-      S_RESET_LVL:  Y_D = S_WAIT_INPUT;
+      // copy all 256 tiles from level rom into map ram, 3 cycles per tile
+      S_RESET_LVL:  Y_D = S_RESET_WAIT;
+      S_RESET_WAIT: Y_D = S_RESET_WRITE;
+      S_RESET_WRITE: begin
+        if (copy_addr == 8'd255)
+          Y_D = S_WAIT_INPUT;
+        else
+          Y_D = S_RESET_LVL;
+      end
       default: Y_D = S_WAIT_INPUT;
     endcase
   end
@@ -123,7 +135,9 @@ module game_fsm (
   begin: datapath_regs
     if (Reset_n == 1'b0)
     begin
-      y_Q <= S_WAIT_INPUT;
+      // KEY0 reloads the level so map ram matches the player registers
+      y_Q <= S_RESET_LVL;
+      copy_addr <= 8'd0;
       ram_addr <= 8'd0;
       ram_data <= 3'd0;
       ram_wren <= 1'b0;
@@ -145,7 +159,7 @@ module game_fsm (
       // update position and memory signals here
       case (y_Q)
         S_WAIT_INPUT: begin
-          if (!vga_busy && !reset_lvl) begin
+          if (!vga_busy && !redraw_req && !reset_lvl) begin
             if (move_up) begin
               dx <= 4'sd0;
               dy <= -4'sd1;
@@ -182,6 +196,26 @@ module game_fsm (
           player_y   <= next_y;
           move_count <= move_count + 8'd1;
           redraw_req <= 1'b1;
+        end
+
+        S_RESET_LVL: begin
+          rom_addr <= copy_addr;
+        end
+
+        S_RESET_WRITE: begin
+          ram_addr <= copy_addr;
+          ram_data <= rom_q;
+          ram_wren <= 1'b1;
+          copy_addr <= copy_addr + 8'd1;
+          // last tile copied, put player back at start and redraw
+          if (copy_addr == 8'd255)
+          begin
+            player_x <= INIT_PLAYER_X;
+            player_y <= INIT_PLAYER_Y;
+            move_count <= 8'd0;
+            level_won <= 1'b0;
+            redraw_req <= 1'b1;
+          end
         end
       endcase
     end

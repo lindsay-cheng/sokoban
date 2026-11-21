@@ -118,7 +118,8 @@ module sokoban_top (
   wire [5:0] vga_color;
   wire vga_plot, draw_done;
 
-  assign start_draw = redraw_req | ~KEY[1];
+  // only game_fsm starts a redraw so it never loses map ram mid-move
+  assign start_draw = redraw_req;
 
   vga_renderer u_vga_ren (
     .Clock(CLOCK_50),
