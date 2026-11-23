@@ -5,6 +5,9 @@ module sokoban_top (
   PS2_CLK,
   PS2_DAT,
   LEDR,
+  HEX0,
+  HEX1,
+  HEX2,
   VGA_R,
   VGA_G,
   VGA_B,
@@ -20,6 +23,9 @@ module sokoban_top (
   inout wire PS2_CLK;
   inout wire PS2_DAT;
   output wire [9:0] LEDR;
+  output wire [6:0] HEX0;
+  output wire [6:0] HEX1;
+  output wire [6:0] HEX2;
   output wire [7:0] VGA_R;
   output wire [7:0] VGA_G;
   output wire [7:0] VGA_B;
@@ -70,6 +76,7 @@ module sokoban_top (
   wire game_ram_wren, ram_wren;
   wire vga_busy;
   wire level_won, redraw_req;
+  wire [7:0] move_count;
 
   level1_rom u_rom (
     .address(rom_addr),
@@ -106,10 +113,19 @@ module sokoban_top (
     .rom_addr(rom_addr),
     .player_x(),
     .player_y(),
-    .move_count(),
+    .move_count(move_count),
     .level_won(level_won),
     .redraw_req(redraw_req)
   );
+
+  // 7-segment decimal display for move_count (000 to 255 on HEX2..HEX0)
+  wire [3:0] move_ones     = move_count % 8'd10;
+  wire [3:0] move_tens     = (move_count / 8'd10) % 8'd10;
+  wire [3:0] move_hundreds = move_count / 8'd100;
+
+  hex_decoder u_hex0 (.hex_digit(move_ones),     .segments(HEX0));
+  hex_decoder u_hex1 (.hex_digit(move_tens),     .segments(HEX1));
+  hex_decoder u_hex2 (.hex_digit(move_hundreds), .segments(HEX2));
 
   // vga renderer and adapter
   wire start_draw;

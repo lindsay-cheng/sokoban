@@ -43,6 +43,7 @@ set_global_assignment -name VERILOG_FILE src/keyboard_decoder.v
 set_global_assignment -name VERILOG_FILE src/game_fsm.v
 set_global_assignment -name VERILOG_FILE src/level1_rom.v
 set_global_assignment -name VERILOG_FILE src/sprite_rom.v
+set_global_assignment -name VERILOG_FILE src/hex_decoder.v
 
 set_global_assignment -name DEVICE_FILTER_PACKAGE FBGA
 set_global_assignment -name CYCLONEII_RESERVE_NCEO_AFTER_CONFIGURATION "USE AS REGULAR IO"

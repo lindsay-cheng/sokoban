@@ -52,33 +52,39 @@ module game_fsm (
   parameter TILE_PLAYER_GOAL = 3'b110;
   parameter TILE_WATER = 3'b111;
 
-  // starting player position in level1
+  // starting player position and goal count in level1
   parameter INIT_PLAYER_X = 4'd3;
   parameter INIT_PLAYER_Y = 4'd5;
+  parameter NUM_GOALS     = 3'd2;
 
-  parameter S_WAIT_INPUT = 4'd0;
-  parameter S_READ_ADJ1 = 4'd1;
-  parameter S_WAIT_ADJ1 = 4'd2;
-  parameter S_EVAL_ADJ1 = 4'd3;
-  parameter S_UPDATE_MAP = 4'd6;
-
-  // milestone 2 states
-  parameter S_READ_ADJ2  = 4'd4;  // TODO:
-  parameter S_WAIT_ADJ2  = 4'd5;  // TODO:
-  parameter S_EVAL_ADJ2  = 4'd7;  // TODO:
-  parameter S_WRITE_OLD  = 4'd8;  // TODO:
-  parameter S_WRITE_NEW  = 4'd9;  // TODO:
-  parameter S_WRITE_BOX  = 4'd10; // TODO:
-  parameter S_CHECK_WIN  = 4'd11; // TODO:
-  parameter S_RESET_LVL  = 4'd12; // send rom address
-  parameter S_RESET_WAIT = 4'd13; // wait for rom output
-  parameter S_RESET_WRITE = 4'd14; // write rom tile into map ram
+  // FSM states (matching Moore diagram)
+  parameter S_WAIT_INPUT   = 4'd0;
+  parameter S_READ_ADJ1    = 4'd1;
+  parameter S_WAIT_ADJ1    = 4'd2;
+  parameter S_EVAL_ADJ1    = 4'd3;
+  parameter S_READ_ADJ2    = 4'd4;
+  parameter S_WAIT_ADJ2    = 4'd5;
+  parameter S_EVAL_ADJ2    = 4'd6;
+  parameter S_WRITE_OLD    = 4'd7;
+  parameter S_WRITE_PLAYER = 4'd8;
+  parameter S_WRITE_BOX    = 4'd9;
+  parameter S_FINISH_MOVE  = 4'd10;
+  parameter S_WIN          = 4'd11;
+  parameter S_RESET_LVL    = 4'd12;
 
   reg [3:0] y_Q, Y_D;
-  reg [7:0] copy_addr; // tile being copied from level rom to map ram
   reg signed [3:0] dx, dy;
-  wire [3:0] next_x = player_x + dx[3:0];
-  wire [3:0] next_y = player_y + dy[3:0];
+  reg player_on_goal;
+  reg is_push;
+  reg [2:0] adj1_tile;
+  reg [2:0] adj2_tile;
+  reg [2:0] boxes_on_goal;
+  reg [8:0] rst_cnt;
+
+  wire [3:0] next_x  = player_x + dx[3:0];
+  wire [3:0] next_y  = player_y + dy[3:0];
+  wire [3:0] next2_x = next_x   + dx[3:0];
+  wire [3:0] next2_y = next_y   + dy[3:0];
 
   always @(*)
   begin: state_table
@@ -94,39 +100,75 @@ module game_fsm (
             Y_D = S_READ_ADJ1;
         end
       end
-      S_READ_ADJ1: begin //we need S_read and S_wait because we need two clock cycles(ram_addr+sram internal flip flops)
+
+      S_READ_ADJ1: begin // 2 cycles needed for ram_addr register + synchronous map_ram read
         Y_D = S_WAIT_ADJ1;
       end
+
       S_WAIT_ADJ1: begin
         Y_D = S_EVAL_ADJ1;
       end
+
       S_EVAL_ADJ1: begin
-        if (ram_q == TILE_FLOOR || ram_q == TILE_GOAL) 
-          Y_D = S_UPDATE_MAP; 
-        // TODO:
-        else 
+        if (ram_q == TILE_FLOOR || ram_q == TILE_GOAL)
+          Y_D = S_WRITE_OLD;
+        else if (ram_q == TILE_BOX || ram_q == TILE_BOX_GOAL)
+          Y_D = S_READ_ADJ2;
+        else
+          Y_D = S_WAIT_INPUT; // WALL or WATER (blocked)
+      end
+
+      S_READ_ADJ2: begin
+        Y_D = S_WAIT_ADJ2;
+      end
+
+      S_WAIT_ADJ2: begin
+        Y_D = S_EVAL_ADJ2;
+      end
+
+      S_EVAL_ADJ2: begin
+        if (ram_q == TILE_FLOOR || ram_q == TILE_GOAL)
+          Y_D = S_WRITE_OLD;
+        else
+          Y_D = S_WAIT_INPUT; // WALL, WATER, BOX, or BOX_GOAL (blocked)
+      end
+
+      S_WRITE_OLD: begin
+        Y_D = S_WRITE_PLAYER;
+      end
+
+      S_WRITE_PLAYER: begin
+        if (is_push)
+          Y_D = S_WRITE_BOX;
+        else
+          Y_D = S_FINISH_MOVE;
+      end
+
+      S_WRITE_BOX: begin
+        Y_D = S_FINISH_MOVE;
+      end
+
+      S_FINISH_MOVE: begin
+        if (boxes_on_goal == NUM_GOALS)
+          Y_D = S_WIN;
+        else
           Y_D = S_WAIT_INPUT;
       end
-      S_UPDATE_MAP: begin
-        Y_D = S_WAIT_INPUT;
+
+      S_WIN: begin
+        if (!vga_busy && !redraw_req && reset_lvl)
+          Y_D = S_RESET_LVL;
+        else
+          Y_D = S_WIN;
       end
-      // TODO:
-      S_READ_ADJ2:  Y_D = S_WAIT_INPUT;
-      S_WAIT_ADJ2:  Y_D = S_WAIT_INPUT;
-      S_EVAL_ADJ2:  Y_D = S_WAIT_INPUT;
-      S_WRITE_OLD:  Y_D = S_WAIT_INPUT;
-      S_WRITE_NEW:  Y_D = S_WAIT_INPUT;
-      S_WRITE_BOX:  Y_D = S_WAIT_INPUT;
-      S_CHECK_WIN:  Y_D = S_WAIT_INPUT;
-      // copy all 256 tiles from level rom into map ram, 3 cycles per tile
-      S_RESET_LVL:  Y_D = S_RESET_WAIT;
-      S_RESET_WAIT: Y_D = S_RESET_WRITE;
-      S_RESET_WRITE: begin
-        if (copy_addr == 8'd255)
+
+      S_RESET_LVL: begin
+        if (rst_cnt == 9'd257)
           Y_D = S_WAIT_INPUT;
         else
           Y_D = S_RESET_LVL;
       end
+
       default: Y_D = S_WAIT_INPUT;
     endcase
   end
@@ -135,32 +177,44 @@ module game_fsm (
   begin: datapath_regs
     if (Reset_n == 1'b0)
     begin
-      // KEY0 reloads the level so map ram matches the player registers
-      y_Q <= S_RESET_LVL;
-      copy_addr <= 8'd0;
-      ram_addr <= 8'd0;
-      ram_data <= 3'd0;
-      ram_wren <= 1'b0;
-      rom_addr <= 8'd0;
-      player_x <= INIT_PLAYER_X;
-      player_y <= INIT_PLAYER_Y;
-      move_count <= 8'd0;
-      level_won <= 1'b0;
-      redraw_req <= 1'b0;
-      dx <= 4'sd0;
-      dy <= 4'sd0;
+      // KEY0 reloads the level from ROM so map_ram matches player registers
+      y_Q            <= S_RESET_LVL;
+      ram_addr       <= 8'd0;
+      ram_data       <= 3'd0;
+      ram_wren       <= 1'b0;
+      rom_addr       <= 8'd0;
+      player_x       <= INIT_PLAYER_X;
+      player_y       <= INIT_PLAYER_Y;
+      move_count     <= 8'd0;
+      level_won      <= 1'b0;
+      redraw_req     <= 1'b0;
+      dx             <= 4'sd0;
+      dy             <= 4'sd0;
+      player_on_goal <= 1'b0;
+      is_push        <= 1'b0;
+      adj1_tile      <= TILE_FLOOR;
+      adj2_tile      <= TILE_FLOOR;
+      boxes_on_goal  <= 3'd0;
+      rst_cnt        <= 9'd0;
     end
     else
     begin
-      y_Q <= Y_D;
-      ram_wren <= 1'b0;
+      y_Q        <= Y_D;
+      level_won  <= (Y_D == S_WIN);
+      ram_wren   <= 1'b0;
       redraw_req <= 1'b0;
 
       // update position and memory signals here
       case (y_Q)
         S_WAIT_INPUT: begin
-          if (!vga_busy && !redraw_req && !reset_lvl) begin
-            if (move_up) begin
+          if (!vga_busy && !redraw_req) begin
+            if (reset_lvl) begin
+              rom_addr <= 8'd0;
+              rst_cnt  <= 9'd0;
+              dx       <= 4'sd0;
+              dy       <= 4'sd0;
+            end
+            else if (move_up) begin
               dx <= 4'sd0;
               dy <= -4'sd1;
             end
@@ -191,30 +245,83 @@ module game_fsm (
           ram_addr <= {next_y, next_x};
         end
 
-        S_UPDATE_MAP: begin
-          player_x   <= next_x;
-          player_y   <= next_y;
-          move_count <= move_count + 8'd1;
-          redraw_req <= 1'b1;
+        S_EVAL_ADJ1: begin
+          adj1_tile <= ram_q;
+          if (ram_q == TILE_BOX || ram_q == TILE_BOX_GOAL)
+            is_push <= 1'b1;
+          else
+            is_push <= 1'b0;
+        end
+
+        S_READ_ADJ2: begin
+          ram_addr <= {next2_y, next2_x};
+        end
+
+        S_EVAL_ADJ2: begin
+          adj2_tile <= ram_q;
+        end
+
+        S_WRITE_OLD: begin
+          ram_addr <= {player_y, player_x};
+          ram_data <= player_on_goal ? TILE_GOAL : TILE_FLOOR;
+          ram_wren <= 1'b1;
+        end
+
+        S_WRITE_PLAYER: begin
+          ram_addr <= {next_y, next_x};
+          ram_data <= (adj1_tile == TILE_GOAL || adj1_tile == TILE_BOX_GOAL) ? TILE_PLAYER_GOAL : TILE_PLAYER;
+          ram_wren <= 1'b1;
+        end
+
+        S_WRITE_BOX: begin
+          ram_addr <= {next2_y, next2_x};
+          ram_data <= (adj2_tile == TILE_GOAL) ? TILE_BOX_GOAL : TILE_BOX;
+          ram_wren <= 1'b1;
+
+          // track how many boxes are sitting on goal tiles
+          if (adj1_tile == TILE_BOX && adj2_tile == TILE_GOAL)
+            boxes_on_goal <= boxes_on_goal + 3'd1;
+          else if (adj1_tile == TILE_BOX_GOAL && adj2_tile == TILE_FLOOR)
+            boxes_on_goal <= boxes_on_goal - 3'd1;
+        end
+
+        S_FINISH_MOVE: begin
+          player_x       <= next_x;
+          player_y       <= next_y;
+          player_on_goal <= (adj1_tile == TILE_GOAL || adj1_tile == TILE_BOX_GOAL);
+          move_count     <= move_count + 8'd1;
+          redraw_req     <= 1'b1;
+        end
+
+        S_WIN: begin
+          if (!vga_busy && !redraw_req && reset_lvl) begin
+            rom_addr <= 8'd0;
+            rst_cnt  <= 9'd0;
+          end
         end
 
         S_RESET_LVL: begin
-          rom_addr <= copy_addr;
-        end
+          // pipelined copy from synchronous level1_rom[0..255] -> map_ram[0..255]
+          if (rst_cnt < 9'd255)
+            rom_addr <= rst_cnt[7:0] + 8'd1;
 
-        S_RESET_WRITE: begin
-          ram_addr <= copy_addr;
-          ram_data <= rom_q;
-          ram_wren <= 1'b1;
-          copy_addr <= copy_addr + 8'd1;
-          // last tile copied, put player back at start and redraw
-          if (copy_addr == 8'd255)
-          begin
-            player_x <= INIT_PLAYER_X;
-            player_y <= INIT_PLAYER_Y;
-            move_count <= 8'd0;
-            level_won <= 1'b0;
-            redraw_req <= 1'b1;
+          if (rst_cnt >= 9'd1 && rst_cnt <= 9'd256) begin
+            ram_addr <= rst_cnt[7:0] - 8'd1;
+            ram_data <= rom_q;
+            ram_wren <= 1'b1;
+          end
+
+          if (rst_cnt == 9'd257) begin
+            player_x       <= INIT_PLAYER_X;
+            player_y       <= INIT_PLAYER_Y;
+            player_on_goal <= 1'b0;
+            move_count     <= 8'd0;
+            boxes_on_goal  <= 3'd0;
+            redraw_req     <= 1'b1;
+            rst_cnt        <= 9'd0;
+          end
+          else begin
+            rst_cnt <= rst_cnt + 9'd1;
           end
         end
       endcase
