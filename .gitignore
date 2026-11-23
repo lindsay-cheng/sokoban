@@ -21,6 +21,13 @@ vsim.wlf
 transcript
 *.vvp
 *.vcd
+sim_vga_frame.txt
 
 # macOS
 .DS_Store
+
+# python
+__pycache__/
+
+# local helper scripts
+scripts/
