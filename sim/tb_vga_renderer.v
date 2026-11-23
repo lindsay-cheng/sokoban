@@ -101,10 +101,10 @@ module tb_vga_renderer;
         $display("FAIL floor (4,5) color=%b", vga_color);
         errors = errors + 1;
       end
-      // sand ripple at tile (4,5) pixel (1,2) -> x=8+48+1=57, y=60+2=62 should be 6'b111000
-      if (vga_x == 8'd57 && vga_y == 7'd62 && vga_color !== 6'b111000)
+      // solid sand at tile (4,5) pixel (1,2) -> x=8+48+1=57, y=60+2=62 should be 6'b111001
+      if (vga_x == 8'd57 && vga_y == 7'd62 && vga_color !== 6'b111001)
       begin
-        $display("FAIL ripple (4,5) color=%b", vga_color);
+        $display("FAIL floor (4,5) color=%b", vga_color);
         errors = errors + 1;
       end
     end
