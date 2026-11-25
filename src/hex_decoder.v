@@ -1,33 +1,49 @@
 // 4-bit binary/BCD to active-low 7-segment display decoder for DE1-SoC
+// Implemented using K-map minimized sum-of-products (SOP) Boolean equations
 module hex_decoder (
   hex_digit,
   segments
 );
 
   input wire [3:0] hex_digit;
-  output reg [6:0] segments;
+  output wire [6:0] segments;
 
-  always @(*)
-  begin
-    case (hex_digit)
-      4'h0: segments = 7'b100_0000;
-      4'h1: segments = 7'b111_1001;
-      4'h2: segments = 7'b010_0100;
-      4'h3: segments = 7'b011_0000;
-      4'h4: segments = 7'b001_1001;
-      4'h5: segments = 7'b001_0010;
-      4'h6: segments = 7'b000_0010;
-      4'h7: segments = 7'b111_1000;
-      4'h8: segments = 7'b000_0000;
-      4'h9: segments = 7'b001_1000;
-      4'hA: segments = 7'b000_1000;
-      4'hB: segments = 7'b000_0011;
-      4'hC: segments = 7'b100_0110;
-      4'hD: segments = 7'b010_0001;
-      4'hE: segments = 7'b000_0110;
-      4'hF: segments = 7'b000_1110;
-      default: segments = 7'b111_1111;
-    endcase
-  end
+  wire c3 = hex_digit[3];
+  wire c2 = hex_digit[2];
+  wire c1 = hex_digit[1];
+  wire c0 = hex_digit[0];
+
+  // Active-low outputs (1 = segment OFF, 0 = segment ON)
+  assign segments[0] = (~c3 & ~c2 & ~c1 &  c0) |
+                       (~c3 &  c2 & ~c1 & ~c0) |
+                       ( c3 & ~c2 &  c1 &  c0) |
+                       ( c3 &  c2 & ~c1 &  c0);
+
+  assign segments[1] = (~c3 &  c2 & ~c1 &  c0) |
+                       ( c2 &  c1 & ~c0) |
+                       ( c3 &  c1 &  c0) |
+                       ( c3 &  c2 & ~c0);
+
+  assign segments[2] = (~c3 & ~c2 &  c1 & ~c0) |
+                       ( c3 &  c2 & ~c0) |
+                       ( c3 &  c2 &  c1);
+
+  assign segments[3] = (~c2 & ~c1 &  c0) |
+                       (~c3 &  c2 & ~c1 & ~c0) |
+                       ( c2 &  c1 &  c0) |
+                       ( c3 & ~c2 &  c1 & ~c0);
+
+  assign segments[4] = (~c3 &  c0) |
+                       (~c3 &  c2 & ~c1) |
+                       (~c2 & ~c1 &  c0);
+
+  assign segments[5] = (~c3 & ~c2 &  c0) |
+                       (~c3 & ~c2 &  c1) |
+                       (~c3 &  c1 &  c0) |
+                       ( c3 &  c2 & ~c1 &  c0);
+
+  assign segments[6] = (~c3 & ~c2 & ~c1) |
+                       (~c3 &  c2 &  c1 &  c0) |
+                       ( c3 &  c2 & ~c1 & ~c0);
 
 endmodule
