@@ -4,9 +4,9 @@ module sprite_rom (
   q
 );
 
-  input wire [10:0] address; // {tile_id, pix_y, pix_x}
+  input wire [10:0] address; // tile_id, pix_y, pix_x
   input wire clock;
-  output wire [5:0] q; // {r, g, b}, 2 bits each
+  output wire [5:0] q; // r, g, b  2 bits each
 
   // M10K block with synchronous read (1-cycle read latency)
   altsyncram altsyncram_component (

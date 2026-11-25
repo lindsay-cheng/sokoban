@@ -118,13 +118,13 @@ module sokoban_top (
     .redraw_req(redraw_req)
   );
 
-  // 7-segment decimal display for move_count (000 to 255 on HEX2..HEX0)
-  wire [3:0] move_ones     = move_count % 8'd10;
-  wire [3:0] move_tens     = (move_count / 8'd10) % 8'd10;
+  // 7-seg move counter
+  wire [3:0] move_ones = move_count % 8'd10;
+  wire [3:0] move_tens = (move_count / 8'd10) % 8'd10;
   wire [3:0] move_hundreds = move_count / 8'd100;
 
-  hex_decoder u_hex0 (.hex_digit(move_ones),     .segments(HEX0));
-  hex_decoder u_hex1 (.hex_digit(move_tens),     .segments(HEX1));
+  hex_decoder u_hex0 (.hex_digit(move_ones), .segments(HEX0));
+  hex_decoder u_hex1 (.hex_digit(move_tens), .segments(HEX1));
   hex_decoder u_hex2 (.hex_digit(move_hundreds), .segments(HEX2));
 
   // vga renderer and adapter
@@ -134,7 +134,6 @@ module sokoban_top (
   wire [5:0] vga_color;
   wire vga_plot, draw_done;
 
-  // only game_fsm starts a redraw so it never loses map ram mid-move
   assign start_draw = redraw_req;
 
   vga_renderer u_vga_ren (

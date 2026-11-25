@@ -5,13 +5,14 @@ module level1_rom (
   q
 );
 
-  input wire [7:0] address;
+  input wire [7:0] address; // tile y, tile x
   input wire clock;
-  output reg [2:0] q;
+  output reg [2:0] q; // outputs tile id
 
-  // infer M10K block ROM in Quartus initialized from level1.mif
-  (* romstyle = "M10K", ram_init_file = "./mif/level1.mif" *) reg [2:0] mem [0:255];
+  // initialize level rom in m10k rom and prefill 256 slots with level1.mif when fpga turns on
+  (* romstyle = "M10K", ram_init_file = "./mif/level1.mif" *) reg [2:0] mem [0:255]; // 3 x 256
 
+// for modelsim
 `ifdef SIMULATION
   initial begin
     $readmemh("mif/level1.hex", mem);
