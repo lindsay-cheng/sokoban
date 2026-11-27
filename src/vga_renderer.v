@@ -133,13 +133,13 @@ module vga_renderer (
           vga_plot <= 1'b1;
 
           // advance nested counters: pix_x -> pix_y -> tile_x -> tile_y
-          if (pix_x == TILE_SIZE - 4'd1)
+          if (pix_x == TILE_SIZE - 4'd1) // rightmost pixel
           begin
             pix_x <= 4'd0;
-            if (pix_y == TILE_SIZE - 4'd1)
+            if (pix_y == TILE_SIZE - 4'd1) // bottom most pixel/
             begin
               pix_y <= 4'd0;
-              if (tile_x == 4'd11)
+              if (tile_x == 4'd11) // right most tile column
               begin
                 tile_x <= 4'd0;
                 tile_y <= tile_y + 4'd1;

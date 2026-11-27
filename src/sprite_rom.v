@@ -9,11 +9,8 @@ module sprite_rom (
   output wire [5:0] q; // r, g, b  2 bits each
 
   // M10K block with synchronous read (1-cycle read latency)
-  altsyncram altsyncram_component (
-    .address_a(address),
-    .clock0(clock),
-    .q_a(q)
-  );
+  altsyncram altsyncram_component (.address_a(address), .clock0(clock), .q_a(q));
+  
   defparam
     altsyncram_component.operation_mode = "ROM",
     altsyncram_component.width_a = 6,
