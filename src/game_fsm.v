@@ -7,6 +7,8 @@ module game_fsm (
   move_left,
   move_right,
   reset_lvl,
+  confirm_lvl,
+  exit_lvl,
   vga_busy,
   ram_q, 
   ram_addr,
@@ -18,7 +20,9 @@ module game_fsm (
   player_y,
   move_count,
   level_won,
-  redraw_req
+  redraw_req,
+  menu_active,
+  selected_lvl
 );
 
   input wire Clock;
@@ -28,6 +32,8 @@ module game_fsm (
   input wire move_left;
   input wire move_right;
   input wire reset_lvl;
+  input wire confirm_lvl;
+  input wire exit_lvl;
   input wire vga_busy;
   input wire [2:0] ram_q; //3 bit tile id coming out the RAM (Floor,Wall, Box,...)
   input wire [2:0] rom_q;
@@ -41,6 +47,8 @@ module game_fsm (
   output reg [7:0] move_count; 
   output reg level_won;
   output reg redraw_req;
+  output reg menu_active;
+  output reg [2:0] selected_lvl;
 
   // tile codes
   parameter TILE_FLOOR = 3'b000;
@@ -71,6 +79,9 @@ module game_fsm (
   parameter S_FINISH_MOVE  = 4'd10;
   parameter S_WIN          = 4'd11;
   parameter S_RESET_LVL    = 4'd12;
+  parameter S_MENU         = 4'd13;
+
+  // TODO: add S_MENU level selection (0..4), exit_lvl abort, and S_WIN delay to menu
 
   reg [3:0] y_Q, Y_D;
   reg signed [3:0] dx, dy;
@@ -187,6 +198,8 @@ module game_fsm (
       player_y       <= INIT_PLAYER_Y;
       move_count     <= 8'd0;
       level_won      <= 1'b0;
+      menu_active    <= 1'b0;
+      selected_lvl   <= 3'd0;
       redraw_req     <= 1'b0;
       dx             <= 4'sd0;
       dy             <= 4'sd0;

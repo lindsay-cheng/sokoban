@@ -8,7 +8,9 @@ module keyboard_decoder (
   move_down,
   move_left,
   move_right,
-  reset_lvl
+  reset_lvl,
+  confirm_lvl,
+  exit_lvl
 );
 
   input wire Clock;
@@ -21,6 +23,8 @@ module keyboard_decoder (
   output reg move_left;
   output reg move_right;
   output reg reset_lvl;
+  output reg confirm_lvl;
+  output reg exit_lvl;
 
   // scan codes
   parameter KEY_W = 8'h1D;
@@ -28,6 +32,8 @@ module keyboard_decoder (
   parameter KEY_S = 8'h1B;
   parameter KEY_D = 8'h23;
   parameter KEY_R = 8'h2D;
+  parameter KEY_ENTER = 8'h5A;
+  parameter KEY_ESC = 8'h76;
   parameter KEY_BREAK = 8'hF0;
 
   parameter S_IDLE = 1'b0;
@@ -78,6 +84,8 @@ module keyboard_decoder (
       move_left <= 1'b0;
       move_right <= 1'b0;
       reset_lvl <= 1'b0;
+      confirm_lvl <= 1'b0;
+      exit_lvl <= 1'b0;
     end
     else
     begin
@@ -86,6 +94,8 @@ module keyboard_decoder (
       move_left <= 1'b0;
       move_right <= 1'b0;
       reset_lvl <= 1'b0;
+      confirm_lvl <= 1'b0;
+      exit_lvl <= 1'b0;
 
       if (y_Q == S_IDLE && received_data_en == 1'b1)
       begin
@@ -95,6 +105,7 @@ module keyboard_decoder (
           KEY_S: move_down <= 1'b1;
           KEY_D: move_right <= 1'b1;
           KEY_R: reset_lvl <= 1'b1;
+          // TODO: pulse confirm_lvl on KEY_ENTER and exit_lvl on KEY_ESC
           default: ;
         endcase
       end

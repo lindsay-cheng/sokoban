@@ -3,6 +3,9 @@ module vga_renderer (
   Clock,
   Reset_n,
   start_draw,
+  menu_active,
+  selected_lvl,
+  level_won,
   tile_id,
   ram_addr,
   vga_x,
@@ -16,7 +19,12 @@ module vga_renderer (
   input wire Clock;
   input wire Reset_n;
   input wire start_draw;
+  input wire menu_active;
+  input wire [2:0] selected_lvl;
+  input wire level_won;
   input wire [2:0] tile_id;
+
+  // TODO: draw arcade menu when menu_active is high and win banner when level_won is high
 
   output reg [7:0] ram_addr;
   output reg [7:0] vga_x;

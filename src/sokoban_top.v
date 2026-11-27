@@ -56,6 +56,8 @@ module sokoban_top (
     .received_data_en(ps2_en)
   );
 
+  wire confirm_lvl, exit_lvl;
+
   keyboard_decoder u_kbd (
     .Clock(CLOCK_50),
     .Reset_n(reset_n),
@@ -65,7 +67,9 @@ module sokoban_top (
     .move_down(move_down),
     .move_left(move_left),
     .move_right(move_right),
-    .reset_lvl(reset_lvl)
+    .reset_lvl(reset_lvl),
+    .confirm_lvl(confirm_lvl),
+    .exit_lvl(exit_lvl)
   );
 
   // Level 1 ROM, Map RAM, and 2-to-1 RAM mux controlled by vga_busy
@@ -76,8 +80,11 @@ module sokoban_top (
   wire game_ram_wren, ram_wren;
   wire vga_busy;
   wire level_won, redraw_req;
+  wire menu_active;
+  wire [2:0] selected_lvl;
   wire [7:0] move_count;
 
+  // TODO: replace level1_rom with level_rom indexed by selected_lvl
   level1_rom u_rom (
     .address(rom_addr),
     .clock(CLOCK_50),
@@ -104,6 +111,8 @@ module sokoban_top (
     .move_left(move_left),
     .move_right(move_right),
     .reset_lvl(reset_lvl),
+    .confirm_lvl(confirm_lvl),
+    .exit_lvl(exit_lvl),
     .vga_busy(vga_busy),
     .ram_q(ram_q),
     .ram_addr(game_ram_addr),
@@ -115,7 +124,9 @@ module sokoban_top (
     .player_y(),
     .move_count(move_count),
     .level_won(level_won),
-    .redraw_req(redraw_req)
+    .redraw_req(redraw_req),
+    .menu_active(menu_active),
+    .selected_lvl(selected_lvl)
   );
 
   // 7-seg move counter
@@ -140,6 +151,9 @@ module sokoban_top (
     .Clock(CLOCK_50),
     .Reset_n(reset_n),
     .start_draw(start_draw),
+    .menu_active(menu_active),
+    .selected_lvl(selected_lvl),
+    .level_won(level_won),
     .tile_id(ram_q),
     .ram_addr(vga_ram_addr),
     .vga_x(vga_x),
