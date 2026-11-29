@@ -72,9 +72,11 @@ module sokoban_top (
     .exit_lvl(exit_lvl)
   );
 
-  // Level 1 ROM, Map RAM, and 2-to-1 RAM mux controlled by vga_busy
+  // Multi-level ROM, Map RAM, and 2-to-1 RAM mux controlled by vga_busy
   wire [7:0] rom_addr;
   wire [2:0] rom_q;
+  wire [3:0] lvl_init_x, lvl_init_y;
+  wire [2:0] lvl_num_goals;
   wire [7:0] vga_ram_addr, game_ram_addr, ram_addr;
   wire [2:0] game_ram_data, ram_q;
   wire game_ram_wren, ram_wren;
@@ -84,11 +86,14 @@ module sokoban_top (
   wire [2:0] selected_lvl;
   wire [7:0] move_count;
 
-  // TODO: replace level1_rom with level_rom indexed by selected_lvl
-  level1_rom u_rom (
+  level_rom u_rom (
+    .level_sel(selected_lvl),
     .address(rom_addr),
     .clock(CLOCK_50),
-    .q(rom_q)
+    .q(rom_q),
+    .init_x(lvl_init_x),
+    .init_y(lvl_init_y),
+    .num_goals(lvl_num_goals)
   );
 
   assign ram_addr = vga_busy ? vga_ram_addr : game_ram_addr;
@@ -120,6 +125,9 @@ module sokoban_top (
     .ram_wren(game_ram_wren),
     .rom_q(rom_q),
     .rom_addr(rom_addr),
+    .init_x(lvl_init_x),
+    .init_y(lvl_init_y),
+    .num_goals(lvl_num_goals),
     .player_x(),
     .player_y(),
     .move_count(move_count),
