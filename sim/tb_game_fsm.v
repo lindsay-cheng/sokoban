@@ -210,30 +210,30 @@ module tb_game_fsm;
     do_down();
     check_menu(1'b1, 3'd1, "menu_select_lvl2");
 
-    // 3. Confirm Level 2 -> loads Level 2 from level_rom, init=(2,5)
+    // 3. Confirm Level 2 -> loads Level 2 from level_rom, init=(4,3)
     do_confirm();
     check_menu(1'b0, 3'd1, "lvl2_active");
-    check_state(4'd2, 4'd5, 8'd0, 1'b0, "lvl2_init_pos");
-    check_tile(4'd2, 4'd5, TILE_PLAYER, "lvl2_player_2_5");
-    check_tile(4'd3, 4'd3, TILE_BOX,    "lvl2_box1_3_3");
-    check_tile(4'd4, 4'd6, TILE_BOX,    "lvl2_box2_4_6");
+    check_state(4'd4, 4'd3, 8'd0, 1'b0, "lvl2_init_pos");
+    check_tile(4'd4, 4'd3, TILE_PLAYER, "lvl2_player_4_3");
+    check_tile(4'd5, 4'd3, TILE_BOX,    "lvl2_box1_5_3");
+    check_tile(4'd6, 4'd3, TILE_BOX,    "lvl2_box2_6_3");
 
-    // Walk right in Level 2, then press Esc (exit_lvl) to abort back to S_MENU
-    do_right();
-    check_state(4'd3, 4'd5, 8'd1, 1'b0, "lvl2_walk_right");
+    // Walk up in Level 2, then press Esc (exit_lvl) to abort back to S_MENU
+    do_up();
+    check_state(4'd4, 4'd2, 8'd1, 1'b0, "lvl2_walk_up");
     do_exit();
     check_menu(1'b1, 3'd1, "esc_back_to_menu");
 
-    // 4. Select Level 5 (selected_lvl = 4), load it, verify init=(2,5) & 4 boxes, then Esc back
+    // 4. Select Level 5 (selected_lvl = 4), load it, verify init=(6,6) & boxes, then Esc back
     do_down(); // 2
     do_down(); // 3
     do_down(); // 4
     check_menu(1'b1, 3'd4, "menu_select_lvl5");
     do_confirm();
     check_menu(1'b0, 3'd4, "lvl5_active");
-    check_state(4'd2, 4'd5, 8'd0, 1'b0, "lvl5_init_pos");
-    check_tile(4'd2, 4'd5, TILE_PLAYER, "lvl5_player_2_5");
-    check_tile(4'd3, 4'd3, TILE_BOX,    "lvl5_box1_3_3");
+    check_state(4'd6, 4'd6, 8'd0, 1'b0, "lvl5_init_pos");
+    check_tile(4'd6, 4'd6, TILE_PLAYER, "lvl5_player_6_6");
+    check_tile(4'd5, 4'd4, TILE_BOX,    "lvl5_box1_5_4");
     check_tile(4'd6, 4'd5, TILE_BOX,    "lvl5_box3_6_5");
     do_exit();
     check_menu(1'b1, 3'd4, "lvl5_esc_to_menu");
@@ -242,24 +242,30 @@ module tb_game_fsm;
     do_down(); // 0
     check_menu(1'b1, 3'd0, "menu_select_lvl1");
     do_confirm();
-    check_state(4'd3, 4'd5, 8'd0, 1'b0, "lvl1_loaded");
+    check_state(4'd7, 4'd5, 8'd0, 1'b0, "lvl1_loaded");
 
-    // Solve Level 1 in 11 moves (Box2 -> Goal2, Box1 -> Goal1)
-    do_down();  // (3,6), 1
-    do_right(); // (4,6), 2
-    do_right(); // (5,6), 3
-    do_right(); // (6,6), 4
-    do_right(); // (7,6), 5 (Box2 on Goal2)
-    do_up();    // (7,5), 6
-    do_up();    // (7,4), 7
-    do_up();    // (7,3), 8
-    do_left();  // (6,3), 9
-    do_left();  // (5,3), 10
-    // Final winning push: check level_won asserts, then wait for WIN_DELAY -> S_MENU
-    @(negedge Clock); move_left = 1'b1;
-    @(negedge Clock); move_left = 1'b0;
+    // Solve Level 1 (Microban #21) in 17 moves: SAAWSAWAWWDSDSSAW
+    do_down();  // 1
+    do_left();  // 2
+    do_left();  // 3
+    do_up();    // 4
+    do_down();  // 5
+    do_left();  // 6
+    do_up();    // 7
+    do_left();  // 8
+    do_up();    // 9
+    do_up();    // 10
+    do_right(); // 11
+    do_down();  // 12
+    do_right(); // 13
+    do_down();  // 14
+    do_down();  // 15
+    do_left();  // 16
+    // Final winning push (W): check level_won asserts, then wait for WIN_DELAY -> S_MENU
+    @(negedge Clock); move_up = 1'b1;
+    @(negedge Clock); move_up = 1'b0;
     repeat (11) @(posedge Clock);
-    check_state(4'd4, 4'd3, 8'd11, 1'b1, "lvl1_in_S_WIN");
+    check_state(4'd4, 4'd5, 8'd17, 1'b1, "lvl1_in_S_WIN");
 
     // Wait past WIN_DELAY (10 cycles) -> should automatically return to S_MENU
     repeat (15) @(posedge Clock);

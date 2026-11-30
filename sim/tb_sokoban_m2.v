@@ -244,27 +244,27 @@ module tb_sokoban_m2;
     wait_redraw("init_menu");
     press_key(8'h5A);
     wait_redraw("init_reset");
-    check_player(4'd3, 4'd5, 8'd0, "init_reset");
+    check_player(4'd7, 4'd5, 8'd0, "init_reset");
 
-    // 2. Press D -> move right (3,5) -> (4,5), triggers redraw
+    // 2. Press S -> move down (7,5) -> (7,6), triggers redraw
+    press_key(8'h1B);
+    wait_redraw("move_S_1");
+    check_player(4'd7, 4'd6, 8'd1, "move_S_1");
+
+    // 3. Press D -> water at (8,6), blocked, no move or redraw
     press_key(8'h23);
-    wait_redraw("move_D_1");
-    check_player(4'd4, 4'd5, 8'd1, "move_D_1");
-
-    // 3. Press W -> wall at (4,4), blocked, no move or redraw
-    press_key(8'h1D);
     #200;
-    check_player(4'd4, 4'd5, 8'd1, "wall_W_blocked");
+    check_player(4'd7, 4'd6, 8'd1, "water_D_blocked");
 
-    // 4. Press D -> move right (4,5) -> (5,5), triggers redraw
-    press_key(8'h23);
-    wait_redraw("move_D_2");
-    check_player(4'd5, 4'd5, 8'd2, "move_D_2");
+    // 4. Press A -> move left (7,6) -> (6,6), triggers redraw
+    press_key(8'h1C);
+    wait_redraw("move_A_2");
+    check_player(4'd6, 4'd6, 8'd2, "move_A_2");
 
-    // 5. Press R -> reset level, restores player to (3,5) and redraws
+    // 5. Press R -> reset level, restores player to (7,5) and redraws
     press_key(8'h2D);
     wait_redraw("reset_R");
-    check_player(4'd3, 4'd5, 8'd0, "reset_R");
+    check_player(4'd7, 4'd5, 8'd0, "reset_R");
 
     // 6. Capture one complete 640x480 VGA frame from vga_adapter signals
     vga_fd = $fopen("sim_vga_frame.txt", "w");

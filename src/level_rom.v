@@ -37,32 +37,32 @@ module level_rom (
   begin
     case (level_sel)
       3'd0: begin // Level 1
-        init_x    = 4'd3;
+        init_x    = 4'd7;
         init_y    = 4'd5;
         num_goals = 3'd2;
       end
       3'd1: begin // Level 2
-        init_x    = 4'd2;
-        init_y    = 4'd5;
+        init_x    = 4'd4;
+        init_y    = 4'd3;
         num_goals = 3'd2;
       end
       3'd2: begin // Level 3
-        init_x    = 4'd2;
-        init_y    = 4'd4;
-        num_goals = 3'd3;
+        init_x    = 4'd7;
+        init_y    = 4'd6;
+        num_goals = 3'd2;
       end
       3'd3: begin // Level 4
-        init_x    = 4'd2;
-        init_y    = 4'd5;
+        init_x    = 4'd6;
+        init_y    = 4'd3;
         num_goals = 3'd3;
       end
       3'd4: begin // Level 5
-        init_x    = 4'd2;
-        init_y    = 4'd5;
-        num_goals = 3'd4;
+        init_x    = 4'd6;
+        init_y    = 4'd6;
+        num_goals = 3'd3;
       end
       default: begin
-        init_x    = 4'd3;
+        init_x    = 4'd7;
         init_y    = 4'd5;
         num_goals = 3'd2;
       end
