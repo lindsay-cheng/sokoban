@@ -24,8 +24,6 @@ module vga_renderer (
   input wire level_won;
   input wire [2:0] tile_id;
 
-  // TODO: draw arcade menu when menu_active is high and win banner when level_won is high
-
   output reg [7:0] ram_addr;
   output reg [7:0] vga_x;
   output reg [6:0] vga_y;
@@ -57,13 +55,30 @@ module vga_renderer (
   reg [3:0] tile_x, tile_y;
   reg [3:0] pix_x, pix_y;
 
+  wire [5:0] sprite_color;
+  wire [2:0] active_tile;
+
   assign vga_busy = (y_Q != S_IDLE);
+
+  assign active_tile = !menu_active ? tile_id :
+    ((tile_x == 4'd0 || tile_x == 4'd11 || tile_y == 4'd0 || tile_y == 4'd9) ? TILE_WATER :
+     ((tile_x == 4'd3 && tile_y == (4'd3 + {1'b0, selected_lvl})) ? TILE_PLAYER : TILE_FLOOR));
 
   // 6 bit RGB pixel color from sprite ROM look up
   sprite_rom u_sprite (
-    .address({tile_id, pix_y, pix_x}),
+    .address({active_tile, pix_y, pix_x}),
     .clock(Clock),
-    .q(vga_color)
+    .q(sprite_color)
+  );
+
+  vga_overlay u_overlay (
+    .menu_active(menu_active),
+    .selected_lvl(selected_lvl),
+    .level_won(level_won),
+    .vga_x(vga_x),
+    .vga_y(vga_y),
+    .sprite_color(sprite_color),
+    .vga_color(vga_color)
   );
 
   // next-state logic for tile fetch and pixel sweep

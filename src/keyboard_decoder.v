@@ -105,7 +105,8 @@ module keyboard_decoder (
           KEY_S: move_down <= 1'b1;
           KEY_D: move_right <= 1'b1;
           KEY_R: reset_lvl <= 1'b1;
-          // TODO: pulse confirm_lvl on KEY_ENTER and exit_lvl on KEY_ESC
+          KEY_ENTER: confirm_lvl <= 1'b1;
+          KEY_ESC: exit_lvl <= 1'b1;
           default: ;
         endcase
       end

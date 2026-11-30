@@ -84,11 +84,14 @@ module sokoban_top (
   wire [2:0] selected_lvl;
   wire [7:0] move_count;
 
-  // TODO: replace level1_rom with level_rom indexed by selected_lvl
-  level1_rom u_rom (
+  level_rom u_rom (
+    .level_sel(selected_lvl),
     .address(rom_addr),
     .clock(CLOCK_50),
-    .q(rom_q)
+    .q(rom_q),
+    .init_x(),
+    .init_y(),
+    .num_goals()
   );
 
   assign ram_addr = vga_busy ? vga_ram_addr : game_ram_addr;

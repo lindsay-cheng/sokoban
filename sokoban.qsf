@@ -35,6 +35,7 @@ set_global_assignment -name VERILOG_FILE ip/vga_adapter/vga_address_translator.v
 set_global_assignment -name VERILOG_FILE ip/vga_adapter/vga_controller.v
 set_global_assignment -name VERILOG_FILE src/sokoban_top.v
 set_global_assignment -name VERILOG_FILE src/vga_renderer.v
+set_global_assignment -name VERILOG_FILE src/vga_overlay.v
 set_global_assignment -name VERILOG_FILE src/map_ram.v
 set_global_assignment -name VERILOG_FILE ip/ps2/PS2_Controller.v
 set_global_assignment -name VERILOG_FILE ip/ps2/Altera_UP_PS2_Data_In.v
@@ -42,6 +43,7 @@ set_global_assignment -name VERILOG_FILE ip/ps2/Altera_UP_PS2_Command_Out.v
 set_global_assignment -name VERILOG_FILE src/keyboard_decoder.v
 set_global_assignment -name VERILOG_FILE src/game_fsm.v
 set_global_assignment -name VERILOG_FILE src/level1_rom.v
+set_global_assignment -name VERILOG_FILE src/level_rom.v
 set_global_assignment -name VERILOG_FILE src/sprite_rom.v
 set_global_assignment -name VERILOG_FILE src/hex_decoder.v
 
