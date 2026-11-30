@@ -1,4 +1,4 @@
-// game logic FSM for movement, collisions, box pushing, and reset
+// game logic FSM for menu selection, movement, collisions, box pushing, win delay, and multi-level reset
 module game_fsm (
   Clock,
   Reset_n,
@@ -10,12 +10,15 @@ module game_fsm (
   confirm_lvl,
   exit_lvl,
   vga_busy,
-  ram_q, 
+  ram_q,
   ram_addr,
   ram_data,
   ram_wren,
   rom_q,
   rom_addr,
+  init_x,
+  init_y,
+  num_goals,
   player_x,
   player_y,
   move_count,
@@ -35,37 +38,39 @@ module game_fsm (
   input wire confirm_lvl;
   input wire exit_lvl;
   input wire vga_busy;
-  input wire [2:0] ram_q; //3 bit tile id coming out the RAM (Floor,Wall, Box,...)
-  input wire [2:0] rom_q;
+  input wire [2:0] ram_q; // 3-bit tile ID coming out of Map RAM
+  input wire [2:0] rom_q; // 3-bit tile ID coming out of Level ROM
+  input wire [3:0] init_x;    // starting player x for selected_lvl
+  input wire [3:0] init_y;    // starting player y for selected_lvl
+  input wire [2:0] num_goals; // total goals for selected_lvl
 
-  output reg [7:0] ram_addr; //pick which tile on 12x10 to modify or look at
-  output reg [2:0] ram_data; // new 3 biut tile to write into ram
-  output reg ram_wren; //write enable, overwrites whatever is at ram_addr with ram_data
-  output reg [7:0] rom_addr;
-  output reg [3:0] player_x; //curr horizontal column
-  output reg [3:0] player_y; //curr vertical column
-  output reg [7:0] move_count; 
+  output reg [7:0] ram_addr; // tile address {y, x} in Map RAM
+  output reg [2:0] ram_data; // new 3-bit tile ID to write into Map RAM
+  output reg ram_wren;       // write enable for Map RAM
+  output reg [7:0] rom_addr; // tile address {y, x} in Level ROM
+  output reg [3:0] player_x; // current horizontal column
+  output reg [3:0] player_y; // current vertical row
+  output reg [7:0] move_count;
   output reg level_won;
   output reg redraw_req;
   output reg menu_active;
   output reg [2:0] selected_lvl;
 
   // tile codes
-  parameter TILE_FLOOR = 3'b000;
-  parameter TILE_WALL = 3'b001;
-  parameter TILE_GOAL = 3'b010;
-  parameter TILE_BOX = 3'b011;
-  parameter TILE_BOX_GOAL = 3'b100;
-  parameter TILE_PLAYER = 3'b101;
+  parameter TILE_FLOOR       = 3'b000;
+  parameter TILE_WALL        = 3'b001;
+  parameter TILE_GOAL        = 3'b010;
+  parameter TILE_BOX         = 3'b011;
+  parameter TILE_BOX_GOAL    = 3'b100;
+  parameter TILE_PLAYER      = 3'b101;
   parameter TILE_PLAYER_GOAL = 3'b110;
-  parameter TILE_WATER = 3'b111;
+  parameter TILE_WATER       = 3'b111;
 
-  // starting player position and goal count in level1
-  parameter INIT_PLAYER_X = 4'd3;
-  parameter INIT_PLAYER_Y = 4'd5;
-  parameter NUM_GOALS     = 3'd2;
+  // number of levels (0..4) and ~3 second win screen delay at 50 MHz (overridden in sim)
+  parameter MAX_LVL   = 3'd4;
+  parameter WIN_DELAY = 28'd150_000_000;
 
-  // FSM states (matching Moore diagram)
+  // FSM states
   parameter S_WAIT_INPUT   = 4'd0;
   parameter S_READ_ADJ1    = 4'd1;
   parameter S_WAIT_ADJ1    = 4'd2;
@@ -81,8 +86,6 @@ module game_fsm (
   parameter S_RESET_LVL    = 4'd12;
   parameter S_MENU         = 4'd13;
 
-  // TODO: add S_MENU level selection (0..4), exit_lvl abort, and S_WIN delay to menu
-
   reg [3:0] y_Q, Y_D;
   reg signed [3:0] dx, dy;
   reg player_on_goal;
@@ -91,6 +94,7 @@ module game_fsm (
   reg [2:0] adj2_tile;
   reg [2:0] boxes_on_goal;
   reg [8:0] rst_cnt;
+  reg [27:0] win_cnt;
 
   wire [3:0] next_x  = player_x + dx[3:0];
   wire [3:0] next_y  = player_y + dy[3:0];
@@ -101,11 +105,20 @@ module game_fsm (
   begin: state_table
     Y_D = y_Q;
     case (y_Q)
+      S_MENU: begin
+        if (!vga_busy && !redraw_req && confirm_lvl)
+          Y_D = S_RESET_LVL;
+        else
+          Y_D = S_MENU;
+      end
+
       S_WAIT_INPUT: begin
         // redraw_req is checked too since vga_busy goes high one cycle after it
         if (!vga_busy && !redraw_req)
         begin
-          if (reset_lvl)
+          if (exit_lvl)
+            Y_D = S_MENU;
+          else if (reset_lvl)
             Y_D = S_RESET_LVL;
           else if (move_up || move_down || move_left || move_right)
             Y_D = S_READ_ADJ1;
@@ -160,15 +173,22 @@ module game_fsm (
       end
 
       S_FINISH_MOVE: begin
-        if (boxes_on_goal == NUM_GOALS)
+        if (boxes_on_goal == num_goals)
           Y_D = S_WIN;
         else
           Y_D = S_WAIT_INPUT;
       end
 
       S_WIN: begin
-        if (!vga_busy && !redraw_req && reset_lvl)
-          Y_D = S_RESET_LVL;
+        if (!vga_busy && !redraw_req)
+        begin
+          if (exit_lvl || win_cnt >= WIN_DELAY)
+            Y_D = S_MENU;
+          else if (reset_lvl)
+            Y_D = S_RESET_LVL;
+          else
+            Y_D = S_WIN;
+        end
         else
           Y_D = S_WIN;
       end
@@ -180,7 +200,7 @@ module game_fsm (
           Y_D = S_RESET_LVL;
       end
 
-      default: Y_D = S_WAIT_INPUT;
+      default: Y_D = S_MENU;
     endcase
   end
 
@@ -188,19 +208,19 @@ module game_fsm (
   begin: datapath_regs
     if (Reset_n == 1'b0)
     begin
-      // KEY0 reloads the level from ROM so map_ram matches player registers
-      y_Q            <= S_RESET_LVL;
+      // KEY0 starts in the level select menu and triggers initial menu draw
+      y_Q            <= S_MENU;
       ram_addr       <= 8'd0;
       ram_data       <= 3'd0;
       ram_wren       <= 1'b0;
       rom_addr       <= 8'd0;
-      player_x       <= INIT_PLAYER_X;
-      player_y       <= INIT_PLAYER_Y;
+      player_x       <= init_x;
+      player_y       <= init_y;
       move_count     <= 8'd0;
       level_won      <= 1'b0;
-      menu_active    <= 1'b0;
+      menu_active    <= 1'b1;
       selected_lvl   <= 3'd0;
-      redraw_req     <= 1'b0;
+      redraw_req     <= 1'b1;
       dx             <= 4'sd0;
       dy             <= 4'sd0;
       player_on_goal <= 1'b0;
@@ -209,19 +229,43 @@ module game_fsm (
       adj2_tile      <= TILE_FLOOR;
       boxes_on_goal  <= 3'd0;
       rst_cnt        <= 9'd0;
+      win_cnt        <= 28'd0;
     end
     else
     begin
-      y_Q        <= Y_D;
-      level_won  <= (Y_D == S_WIN);
-      ram_wren   <= 1'b0;
-      redraw_req <= 1'b0;
+      y_Q         <= Y_D;
+      level_won   <= (Y_D == S_WIN);
+      menu_active <= (Y_D == S_MENU);
+      ram_wren    <= 1'b0;
+      redraw_req  <= 1'b0;
 
-      // update position and memory signals here
       case (y_Q)
+        S_MENU: begin
+          if (!vga_busy && !redraw_req) begin
+            if (confirm_lvl) begin
+              rom_addr <= 8'd0;
+              rst_cnt  <= 9'd0;
+            end
+            else if (move_up) begin
+              selected_lvl <= (selected_lvl == 3'd0) ? MAX_LVL : (selected_lvl - 3'd1);
+              redraw_req   <= 1'b1;
+            end
+            else if (move_down) begin
+              selected_lvl <= (selected_lvl == MAX_LVL) ? 3'd0 : (selected_lvl + 3'd1);
+              redraw_req   <= 1'b1;
+            end
+          end
+        end
+
         S_WAIT_INPUT: begin
           if (!vga_busy && !redraw_req) begin
-            if (reset_lvl) begin
+            if (exit_lvl) begin
+              move_count <= 8'd0;
+              redraw_req <= 1'b1;
+              dx         <= 4'sd0;
+              dy         <= 4'sd0;
+            end
+            else if (reset_lvl) begin
               rom_addr <= 8'd0;
               rst_cnt  <= 9'd0;
               dx       <= 4'sd0;
@@ -304,17 +348,29 @@ module game_fsm (
           player_on_goal <= (adj1_tile == TILE_GOAL || adj1_tile == TILE_BOX_GOAL);
           move_count     <= move_count + 8'd1;
           redraw_req     <= 1'b1;
+          win_cnt        <= 28'd0;
         end
 
         S_WIN: begin
-          if (!vga_busy && !redraw_req && reset_lvl) begin
-            rom_addr <= 8'd0;
-            rst_cnt  <= 9'd0;
+          if (!vga_busy && !redraw_req) begin
+            if (exit_lvl || win_cnt >= WIN_DELAY) begin
+              win_cnt    <= 28'd0;
+              move_count <= 8'd0;
+              redraw_req <= 1'b1;
+            end
+            else if (reset_lvl) begin
+              rom_addr <= 8'd0;
+              rst_cnt  <= 9'd0;
+              win_cnt  <= 28'd0;
+            end
+            else begin
+              win_cnt <= win_cnt + 28'd1;
+            end
           end
         end
 
         S_RESET_LVL: begin
-          // pipelined copy from synchronous level1_rom[0..255] -> map_ram[0..255]
+          // pipelined copy from synchronous level_rom[selected_lvl][0..255] -> map_ram[0..255]
           if (rst_cnt < 9'd255)
             rom_addr <= rst_cnt[7:0] + 8'd1;
 
@@ -325,8 +381,8 @@ module game_fsm (
           end
 
           if (rst_cnt == 9'd257) begin
-            player_x       <= INIT_PLAYER_X;
-            player_y       <= INIT_PLAYER_Y;
+            player_x       <= init_x;
+            player_y       <= init_y;
             player_on_goal <= 1'b0;
             move_count     <= 8'd0;
             boxes_on_goal  <= 3'd0;

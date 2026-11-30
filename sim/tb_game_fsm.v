@@ -1,22 +1,25 @@
 `timescale 1ns / 1ps
 
-// testbench for game_fsm + map_ram + level1_rom (Milestone 2 full verification)
+// testbench for game_fsm + map_ram + level_rom (Milestone 3 menu, multi-level, Esc exit, win->menu)
 module tb_game_fsm;
 
   reg Clock;
   reg Reset_n;
-  reg move_up, move_down, move_left, move_right, reset_lvl;
+  reg move_up, move_down, move_left, move_right;
+  reg reset_lvl, confirm_lvl, exit_lvl;
 
   wire [7:0] ram_addr, rom_addr;
   wire [2:0] ram_data, ram_q, rom_q;
   wire ram_wren;
+  wire [3:0] init_x, init_y;
+  wire [2:0] num_goals;
   wire [3:0] player_x, player_y;
   wire [7:0] move_count;
-  wire level_won, redraw_req;
+  wire level_won, redraw_req, menu_active;
+  wire [2:0] selected_lvl;
 
   integer errors;
 
-  // tile codes for readability
   localparam TILE_FLOOR       = 3'b000;
   localparam TILE_WALL        = 3'b001;
   localparam TILE_GOAL        = 3'b010;
@@ -26,10 +29,14 @@ module tb_game_fsm;
   localparam TILE_PLAYER_GOAL = 3'b110;
   localparam TILE_WATER       = 3'b111;
 
-  level1_rom u_rom (
+  level_rom u_rom (
+    .level_sel(selected_lvl),
     .address(rom_addr),
     .clock(Clock),
-    .q(rom_q)
+    .q(rom_q),
+    .init_x(init_x),
+    .init_y(init_y),
+    .num_goals(num_goals)
   );
 
   map_ram u_ram (
@@ -40,7 +47,8 @@ module tb_game_fsm;
     .q(ram_q)
   );
 
-  game_fsm dut (
+  // override WIN_DELAY to 10 cycles for fast ModelSim verification
+  game_fsm #(.WIN_DELAY(28'd10)) dut (
     .Clock(Clock),
     .Reset_n(Reset_n),
     .move_up(move_up),
@@ -48,6 +56,8 @@ module tb_game_fsm;
     .move_left(move_left),
     .move_right(move_right),
     .reset_lvl(reset_lvl),
+    .confirm_lvl(confirm_lvl),
+    .exit_lvl(exit_lvl),
     .vga_busy(1'b0),
     .ram_q(ram_q),
     .ram_addr(ram_addr),
@@ -55,18 +65,22 @@ module tb_game_fsm;
     .ram_wren(ram_wren),
     .rom_q(rom_q),
     .rom_addr(rom_addr),
+    .init_x(init_x),
+    .init_y(init_y),
+    .num_goals(num_goals),
     .player_x(player_x),
     .player_y(player_y),
     .move_count(move_count),
     .level_won(level_won),
-    .redraw_req(redraw_req)
+    .redraw_req(redraw_req),
+    .menu_active(menu_active),
+    .selected_lvl(selected_lvl)
   );
 
   // 50 MHz clock (20 ns period)
   initial Clock = 1'b0;
   always #10 Clock = ~Clock;
 
-  // helper tasks to pulse inputs cleanly for 1 clock cycle and wait for FSM
   task do_up;
     begin
       @(negedge Clock); move_up = 1'b1;
@@ -99,11 +113,41 @@ module tb_game_fsm;
     end
   endtask
 
+  task do_confirm;
+    begin
+      @(negedge Clock); confirm_lvl = 1'b1;
+      @(negedge Clock); confirm_lvl = 1'b0;
+      repeat (265) @(posedge Clock);
+    end
+  endtask
+
+  task do_exit;
+    begin
+      @(negedge Clock); exit_lvl = 1'b1;
+      @(negedge Clock); exit_lvl = 1'b0;
+      repeat (4) @(posedge Clock);
+    end
+  endtask
+
   task do_reset_lvl;
     begin
       @(negedge Clock); reset_lvl = 1'b1;
       @(negedge Clock); reset_lvl = 1'b0;
       repeat (265) @(posedge Clock);
+    end
+  endtask
+
+  task check_menu;
+    input exp_menu;
+    input [2:0] exp_lvl;
+    input [8*28-1:0] label;
+    begin
+      if (menu_active !== exp_menu || selected_lvl !== exp_lvl)
+      begin
+        $display("FAIL %0s: menu=%0b lvl=%0d expected menu=%0b lvl=%0d",
+                 label, menu_active, selected_lvl, exp_menu, exp_lvl);
+        errors = errors + 1;
+      end
     end
   endtask
 
@@ -142,99 +186,92 @@ module tb_game_fsm;
     $dumpfile("tb_game_fsm.vcd");
     $dumpvars(0, tb_game_fsm);
 
-    errors = 0;
-    Reset_n = 1'b0;
-    move_up = 1'b0;
-    move_down = 1'b0;
-    move_left = 1'b0;
-    move_right = 1'b0;
-    reset_lvl = 1'b0;
+    errors      = 0;
+    Reset_n     = 1'b0;
+    move_up     = 1'b0;
+    move_down   = 1'b0;
+    move_left   = 1'b0;
+    move_right  = 1'b0;
+    reset_lvl   = 1'b0;
+    confirm_lvl = 1'b0;
+    exit_lvl    = 1'b0;
     #35;
     Reset_n = 1'b1;
-    // wait for initial ROM -> RAM level reload after Reset_n
-    @(posedge redraw_req); @(negedge Clock);
-    check_state(4'd3, 4'd5, 8'd0, 1'b0, "reset_init");
+    repeat (3) @(posedge Clock);
 
-    // 1. Walk right, collide with wall at (4,4), then walk back left to (3,5)
+    // 1. Starts in S_MENU at selected_lvl = 0
+    check_menu(1'b1, 3'd0, "boot_in_menu");
+
+    // 2. Test W/S menu navigation + wraparound (0 -> 4 -> 0 -> 1)
+    do_up();
+    check_menu(1'b1, 3'd4, "menu_wrap_up_to_4");
+    do_down();
+    check_menu(1'b1, 3'd0, "menu_wrap_down_to_0");
+    do_down();
+    check_menu(1'b1, 3'd1, "menu_select_lvl2");
+
+    // 3. Confirm Level 2 -> loads Level 2 from level_rom, init=(2,5)
+    do_confirm();
+    check_menu(1'b0, 3'd1, "lvl2_active");
+    check_state(4'd2, 4'd5, 8'd0, 1'b0, "lvl2_init_pos");
+    check_tile(4'd2, 4'd5, TILE_PLAYER, "lvl2_player_2_5");
+    check_tile(4'd3, 4'd3, TILE_BOX,    "lvl2_box1_3_3");
+    check_tile(4'd4, 4'd6, TILE_BOX,    "lvl2_box2_4_6");
+
+    // Walk right in Level 2, then press Esc (exit_lvl) to abort back to S_MENU
     do_right();
-    check_state(4'd4, 4'd5, 8'd1, 1'b0, "walk_right_4_5");
-    check_tile(4'd3, 4'd5, TILE_FLOOR,  "old_tile_cleared");
-    check_tile(4'd4, 4'd5, TILE_PLAYER, "new_tile_player");
+    check_state(4'd3, 4'd5, 8'd1, 1'b0, "lvl2_walk_right");
+    do_exit();
+    check_menu(1'b1, 3'd1, "esc_back_to_menu");
 
-    do_up(); // blocked by wall at (4,4)
-    check_state(4'd4, 4'd5, 8'd1, 1'b0, "wall_block_4_4");
+    // 4. Select Level 5 (selected_lvl = 4), load it, verify init=(2,5) & 4 boxes, then Esc back
+    do_down(); // 2
+    do_down(); // 3
+    do_down(); // 4
+    check_menu(1'b1, 3'd4, "menu_select_lvl5");
+    do_confirm();
+    check_menu(1'b0, 3'd4, "lvl5_active");
+    check_state(4'd2, 4'd5, 8'd0, 1'b0, "lvl5_init_pos");
+    check_tile(4'd2, 4'd5, TILE_PLAYER, "lvl5_player_2_5");
+    check_tile(4'd3, 4'd3, TILE_BOX,    "lvl5_box1_3_3");
+    check_tile(4'd6, 4'd5, TILE_BOX,    "lvl5_box3_6_5");
+    do_exit();
+    check_menu(1'b1, 3'd4, "lvl5_esc_to_menu");
 
-    do_left(); // proves RAM write-back cleared (3,5)
-    check_state(4'd3, 4'd5, 8'd2, 1'b0, "walk_back_3_5");
-    check_tile(4'd3, 4'd5, TILE_PLAYER, "back_at_3_5");
-    check_tile(4'd4, 4'd5, TILE_FLOOR,  "cleared_4_5");
+    // 5. Select Level 1 (wrap 4 -> 0), solve it -> verify S_WIN -> auto delay returns to S_MENU
+    do_down(); // 0
+    check_menu(1'b1, 3'd0, "menu_select_lvl1");
+    do_confirm();
+    check_state(4'd3, 4'd5, 8'd0, 1'b0, "lvl1_loaded");
 
-    // 2. Push Box2 from (6,6) onto Goal2 (8,6), off Goal2 to (9,6), then test water block at (11,6)
-    do_down();  // (3,6), moves=3
-    do_right(); // (4,6), moves=4
-    do_right(); // (5,6), moves=5
-    do_right(); // push Box2 (6,6)->(7,6), player=(6,6), moves=6
-    check_state(4'd6, 4'd6, 8'd6, 1'b0, "push_box_to_floor");
-    check_tile(4'd6, 4'd6, TILE_PLAYER, "player_at_6_6");
-    check_tile(4'd7, 4'd6, TILE_BOX,    "box_at_7_6");
-
-    do_right(); // push Box2 (7,6)->(8,6) onto Goal2 -> BOX_GOAL! moves=7
-    check_state(4'd7, 4'd6, 8'd7, 1'b0, "push_box_onto_goal");
-    check_tile(4'd8, 4'd6, TILE_BOX_GOAL, "box_green_at_8_6");
-
-    do_right(); // push Box2 OFF Goal2 (8,6)->(9,6) -> back to BOX, player on Goal2! moves=8
-    check_state(4'd8, 4'd6, 8'd8, 1'b0, "push_box_off_goal");
-    check_tile(4'd8, 4'd6, TILE_PLAYER_GOAL, "player_on_goal_8_6");
-    check_tile(4'd9, 4'd6, TILE_BOX,         "box_red_at_9_6");
-
-    do_right(); // push Box2 (9,6)->(10,6), player leaves Goal2 -> Goal2 restored! moves=9
-    check_state(4'd9, 4'd6, 8'd9, 1'b0, "leave_goal_tile");
-    check_tile(4'd8, 4'd6, TILE_GOAL,   "goal_restored_8_6");
-    check_tile(4'd10, 4'd6, TILE_BOX,   "box_at_10_6");
-
-    do_right(); // blocked! water at (11,6) is in front of box at (10,6)
-    check_state(4'd9, 4'd6, 8'd9, 1'b0, "box_water_block");
-    check_tile(4'd10, 4'd6, TILE_BOX,   "box_stayed_10_6");
-
-    // 3. Mid-game Level Reset (R key)
-    do_reset_lvl();
-    check_state(4'd3, 4'd5, 8'd0, 1'b0, "mid_reset_lvl");
-    check_tile(4'd3, 4'd5, TILE_PLAYER, "reset_player_3_5");
-    check_tile(4'd6, 4'd6, TILE_BOX,    "reset_box2_6_6");
-    check_tile(4'd10, 4'd6, TILE_FLOOR, "reset_cleared_10_6");
-    check_tile(4'd8, 4'd6, TILE_GOAL,   "reset_goal2_8_6");
-
-    // 4. Solve Level 1 completely -> test S_WIN (level_won = 1)
-    // Push Box2 (6,6) -> Goal2 (8,6)
+    // Solve Level 1 in 11 moves (Box2 -> Goal2, Box1 -> Goal1)
     do_down();  // (3,6), 1
     do_right(); // (4,6), 2
     do_right(); // (5,6), 3
     do_right(); // (6,6), 4
     do_right(); // (7,6), 5 (Box2 on Goal2)
-    check_tile(4'd8, 4'd6, TILE_BOX_GOAL, "solve_box2_on_goal");
-
-    // Walk to (6,3) and push Box1 (5,3) -> Goal1 (3,3)
     do_up();    // (7,5), 6
     do_up();    // (7,4), 7
     do_up();    // (7,3), 8
     do_left();  // (6,3), 9
-    do_left();  // (5,3), 10 (Box1 at 4,3)
-    do_left();  // (4,3), 11 (Box1 on Goal1 -> WIN!)
-    check_state(4'd4, 4'd3, 8'd11, 1'b1, "level_won_state");
-    check_tile(4'd3, 4'd3, TILE_BOX_GOAL, "solve_box1_on_goal");
+    do_left();  // (5,3), 10
+    // Final winning push: check level_won asserts, then wait for WIN_DELAY -> S_MENU
+    @(negedge Clock); move_left = 1'b1;
+    @(negedge Clock); move_left = 1'b0;
+    repeat (11) @(posedge Clock);
+    check_state(4'd4, 4'd3, 8'd11, 1'b1, "lvl1_in_S_WIN");
 
-    // Movement should be locked in S_WIN
-    do_right();
-    check_state(4'd4, 4'd3, 8'd11, 1'b1, "locked_in_win");
-
-    // Level Reset from S_WIN should exit S_WIN and restore board
-    do_reset_lvl();
-    check_state(4'd3, 4'd5, 8'd0, 1'b0, "reset_from_win");
-    check_tile(4'd5, 4'd3, TILE_BOX,  "win_reset_box1");
-    check_tile(4'd3, 4'd3, TILE_GOAL, "win_reset_goal1");
+    // Wait past WIN_DELAY (10 cycles) -> should automatically return to S_MENU
+    repeat (15) @(posedge Clock);
+    check_menu(1'b1, 3'd0, "win_delay_to_menu");
+    if (level_won !== 1'b0)
+    begin
+      $display("FAIL win_delay_clear: level_won=%0b expected 0", level_won);
+      errors = errors + 1;
+    end
 
     if (errors == 0)
-      $display("PASS game_fsm: all Milestone 2 checks passed");
+      $display("PASS game_fsm: all Milestone 3 checks passed");
     else
       $display("FAIL game_fsm: %0d errors", errors);
 

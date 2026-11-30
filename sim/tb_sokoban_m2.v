@@ -10,9 +10,12 @@ module tb_sokoban_m2;
   reg received_data_en;
 
   wire move_up, move_down, move_left, move_right, reset_lvl;
+  wire confirm_lvl, exit_lvl;
 
   wire [7:0] rom_addr;
   wire [2:0] rom_q;
+  wire [3:0] lvl_init_x, lvl_init_y;
+  wire [2:0] lvl_num_goals;
   wire [7:0] vga_ram_addr, game_ram_addr, ram_addr;
   wire [2:0] game_ram_data, ram_q;
   wire game_ram_wren, ram_wren;
@@ -20,6 +23,8 @@ module tb_sokoban_m2;
   wire [3:0] player_x, player_y;
   wire [7:0] move_count;
   wire level_won, redraw_req;
+  wire menu_active;
+  wire [2:0] selected_lvl;
 
   wire [7:0] vga_x;
   wire [6:0] vga_y;
@@ -45,13 +50,19 @@ module tb_sokoban_m2;
     .move_down(move_down),
     .move_left(move_left),
     .move_right(move_right),
-    .reset_lvl(reset_lvl)
+    .reset_lvl(reset_lvl),
+    .confirm_lvl(confirm_lvl),
+    .exit_lvl(exit_lvl)
   );
 
-  level1_rom u_rom (
+  level_rom u_rom (
+    .level_sel(selected_lvl),
     .address(rom_addr),
     .clock(CLOCK_50),
-    .q(rom_q)
+    .q(rom_q),
+    .init_x(lvl_init_x),
+    .init_y(lvl_init_y),
+    .num_goals(lvl_num_goals)
   );
 
   assign ram_addr = vga_busy ? vga_ram_addr : game_ram_addr;
@@ -73,6 +84,8 @@ module tb_sokoban_m2;
     .move_left(move_left),
     .move_right(move_right),
     .reset_lvl(reset_lvl),
+    .confirm_lvl(confirm_lvl),
+    .exit_lvl(exit_lvl),
     .vga_busy(vga_busy),
     .ram_q(ram_q),
     .ram_addr(game_ram_addr),
@@ -80,17 +93,25 @@ module tb_sokoban_m2;
     .ram_wren(game_ram_wren),
     .rom_q(rom_q),
     .rom_addr(rom_addr),
+    .init_x(lvl_init_x),
+    .init_y(lvl_init_y),
+    .num_goals(lvl_num_goals),
     .player_x(player_x),
     .player_y(player_y),
     .move_count(move_count),
     .level_won(level_won),
-    .redraw_req(redraw_req)
+    .redraw_req(redraw_req),
+    .menu_active(menu_active),
+    .selected_lvl(selected_lvl)
   );
 
   vga_renderer u_vga_ren (
     .Clock(CLOCK_50),
     .Reset_n(Reset_n),
     .start_draw(redraw_req),
+    .menu_active(menu_active),
+    .selected_lvl(selected_lvl),
+    .level_won(level_won),
     .tile_id(ram_q),
     .ram_addr(vga_ram_addr),
     .vga_x(vga_x),
@@ -219,7 +240,9 @@ module tb_sokoban_m2;
     #55;
     Reset_n = 1'b1;
 
-    // 1. Initial reset loads level1_rom -> map_ram and draws full frame
+    // 1. Initial reset draws menu, then Enter loads Level 1
+    wait_redraw("init_menu");
+    press_key(8'h5A);
     wait_redraw("init_reset");
     check_player(4'd3, 4'd5, 8'd0, "init_reset");
 
