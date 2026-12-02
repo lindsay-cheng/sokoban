@@ -1,4 +1,3 @@
-// draws the 12x10 map grid as 12x12 tiles on 160x120 VGA
 module vga_renderer (
   Clock,
   Reset_n,
