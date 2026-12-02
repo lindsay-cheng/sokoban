@@ -1,4 +1,4 @@
-// 2048x3 ROM for levels 1 to 5
+// ROM for levels 1 to 5
 module level_rom (
   level_sel,
   address,

@@ -1,4 +1,4 @@
-// 256x3 single-port on-chip Map RAM for the 12x10 Sokoban grid
+// Map RAM for Sokoban grid
 module map_ram (
   address,
   clock,
