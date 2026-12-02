@@ -1,6 +1,6 @@
 `timescale 1ns / 1ps
 
-// testbench for game_fsm + map_ram + level_rom (Milestone 3 menu, multi-level, Esc exit, win->menu)
+// testbench for game_fsm
 module tb_game_fsm;
 
   reg Clock;
@@ -20,14 +20,14 @@ module tb_game_fsm;
 
   integer errors;
 
-  localparam TILE_FLOOR       = 3'b000;
-  localparam TILE_WALL        = 3'b001;
-  localparam TILE_GOAL        = 3'b010;
-  localparam TILE_BOX         = 3'b011;
-  localparam TILE_BOX_GOAL    = 3'b100;
-  localparam TILE_PLAYER      = 3'b101;
+  localparam TILE_FLOOR = 3'b000;
+  localparam TILE_WALL = 3'b001;
+  localparam TILE_GOAL = 3'b010;
+  localparam TILE_BOX = 3'b011;
+  localparam TILE_BOX_GOAL = 3'b100;
+  localparam TILE_PLAYER = 3'b101;
   localparam TILE_PLAYER_GOAL = 3'b110;
-  localparam TILE_WATER       = 3'b111;
+  localparam TILE_WATER = 3'b111;
 
   level_rom u_rom (
     .level_sel(selected_lvl),
@@ -47,7 +47,6 @@ module tb_game_fsm;
     .q(ram_q)
   );
 
-  // override WIN_DELAY to 10 cycles for fast ModelSim verification
   game_fsm #(.WIN_DELAY(28'd10)) dut (
     .Clock(Clock),
     .Reset_n(Reset_n),
@@ -77,7 +76,7 @@ module tb_game_fsm;
     .selected_lvl(selected_lvl)
   );
 
-  // 50 MHz clock (20 ns period)
+  // 50 MHz clock
   initial Clock = 1'b0;
   always #10 Clock = ~Clock;
 
@@ -186,23 +185,21 @@ module tb_game_fsm;
     $dumpfile("tb_game_fsm.vcd");
     $dumpvars(0, tb_game_fsm);
 
-    errors      = 0;
-    Reset_n     = 1'b0;
-    move_up     = 1'b0;
-    move_down   = 1'b0;
-    move_left   = 1'b0;
-    move_right  = 1'b0;
-    reset_lvl   = 1'b0;
+    errors = 0;
+    Reset_n = 1'b0;
+    move_up = 1'b0;
+    move_down = 1'b0;
+    move_left = 1'b0;
+    move_right = 1'b0;
+    reset_lvl = 1'b0;
     confirm_lvl = 1'b0;
-    exit_lvl    = 1'b0;
+    exit_lvl = 1'b0;
     #35;
     Reset_n = 1'b1;
     repeat (3) @(posedge Clock);
 
-    // 1. Starts in S_MENU at selected_lvl = 0
+    // menu navigation
     check_menu(1'b1, 3'd0, "boot_in_menu");
-
-    // 2. Test W/S menu navigation + wraparound (0 -> 4 -> 0 -> 1)
     do_up();
     check_menu(1'b1, 3'd4, "menu_wrap_up_to_4");
     do_down();
@@ -210,64 +207,60 @@ module tb_game_fsm;
     do_down();
     check_menu(1'b1, 3'd1, "menu_select_lvl2");
 
-    // 3. Confirm Level 2 -> loads Level 2 from level_rom, init=(4,3)
+    // load level 2 and exit with esc
     do_confirm();
     check_menu(1'b0, 3'd1, "lvl2_active");
     check_state(4'd4, 4'd3, 8'd0, 1'b0, "lvl2_init_pos");
     check_tile(4'd4, 4'd3, TILE_PLAYER, "lvl2_player_4_3");
-    check_tile(4'd5, 4'd3, TILE_BOX,    "lvl2_box1_5_3");
-    check_tile(4'd6, 4'd3, TILE_BOX,    "lvl2_box2_6_3");
-
-    // Walk up in Level 2, then press Esc (exit_lvl) to abort back to S_MENU
+    check_tile(4'd5, 4'd3, TILE_BOX, "lvl2_box1_5_3");
+    check_tile(4'd6, 4'd3, TILE_BOX, "lvl2_box2_6_3");
     do_up();
     check_state(4'd4, 4'd2, 8'd1, 1'b0, "lvl2_walk_up");
     do_exit();
     check_menu(1'b1, 3'd1, "esc_back_to_menu");
 
-    // 4. Select Level 5 (selected_lvl = 4), load it, verify init=(6,6) & boxes, then Esc back
-    do_down(); // 2
-    do_down(); // 3
-    do_down(); // 4
+    // load level 5 and exit
+    do_down();
+    do_down();
+    do_down();
     check_menu(1'b1, 3'd4, "menu_select_lvl5");
     do_confirm();
     check_menu(1'b0, 3'd4, "lvl5_active");
     check_state(4'd6, 4'd6, 8'd0, 1'b0, "lvl5_init_pos");
     check_tile(4'd6, 4'd6, TILE_PLAYER, "lvl5_player_6_6");
-    check_tile(4'd5, 4'd4, TILE_BOX,    "lvl5_box1_5_4");
-    check_tile(4'd6, 4'd5, TILE_BOX,    "lvl5_box3_6_5");
+    check_tile(4'd5, 4'd4, TILE_BOX, "lvl5_box1_5_4");
+    check_tile(4'd6, 4'd5, TILE_BOX, "lvl5_box3_6_5");
     do_exit();
     check_menu(1'b1, 3'd4, "lvl5_esc_to_menu");
 
-    // 5. Select Level 1 (wrap 4 -> 0), solve it -> verify S_WIN -> auto delay returns to S_MENU
-    do_down(); // 0
+    // load and solve level 1
+    do_down();
     check_menu(1'b1, 3'd0, "menu_select_lvl1");
     do_confirm();
     check_state(4'd7, 4'd5, 8'd0, 1'b0, "lvl1_loaded");
 
-    // Solve Level 1 (Microban #21) in 17 moves: SAAWSAWAWWDSDSSAW
-    do_down();  // 1
-    do_left();  // 2
-    do_left();  // 3
-    do_up();    // 4
-    do_down();  // 5
-    do_left();  // 6
-    do_up();    // 7
-    do_left();  // 8
-    do_up();    // 9
-    do_up();    // 10
-    do_right(); // 11
-    do_down();  // 12
-    do_right(); // 13
-    do_down();  // 14
-    do_down();  // 15
-    do_left();  // 16
-    // Final winning push (W): check level_won asserts, then wait for WIN_DELAY -> S_MENU
+    do_down();
+    do_left();
+    do_left();
+    do_up();
+    do_down();
+    do_left();
+    do_up();
+    do_left();
+    do_up();
+    do_up();
+    do_right();
+    do_down();
+    do_right();
+    do_down();
+    do_down();
+    do_left();
     @(negedge Clock); move_up = 1'b1;
     @(negedge Clock); move_up = 1'b0;
     repeat (11) @(posedge Clock);
     check_state(4'd4, 4'd5, 8'd17, 1'b1, "lvl1_in_S_WIN");
 
-    // Wait past WIN_DELAY (10 cycles) -> should automatically return to S_MENU
+    // win delay returns to menu
     repeat (15) @(posedge Clock);
     check_menu(1'b1, 3'd0, "win_delay_to_menu");
     if (level_won !== 1'b0)
@@ -277,7 +270,7 @@ module tb_game_fsm;
     end
 
     if (errors == 0)
-      $display("PASS game_fsm: all Milestone 3 checks passed");
+      $display("PASS game_fsm: all checks passed");
     else
       $display("FAIL game_fsm: %0d errors", errors);
 

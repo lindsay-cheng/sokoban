@@ -1,4 +1,4 @@
-// game logic FSM for menu selection, movement, collisions, box pushing, win delay, and multi-level reset
+// game logic FSM
 module game_fsm (
   Clock,
   Reset_n,
@@ -38,18 +38,18 @@ module game_fsm (
   input wire confirm_lvl;
   input wire exit_lvl;
   input wire vga_busy;
-  input wire [2:0] ram_q; // 3-bit tile ID coming out of Map RAM
-  input wire [2:0] rom_q; // 3-bit tile ID coming out of Level ROM
-  input wire [3:0] init_x;    // starting player x for selected_lvl
-  input wire [3:0] init_y;    // starting player y for selected_lvl
-  input wire [2:0] num_goals; // total goals for selected_lvl
+  input wire [2:0] ram_q;
+  input wire [2:0] rom_q;
+  input wire [3:0] init_x;
+  input wire [3:0] init_y;
+  input wire [2:0] num_goals;
 
-  output reg [7:0] ram_addr; // tile address {y, x} in Map RAM
-  output reg [2:0] ram_data; // new 3-bit tile ID to write into Map RAM
-  output reg ram_wren;       // write enable for Map RAM
-  output reg [7:0] rom_addr; // tile address {y, x} in Level ROM
-  output reg [3:0] player_x; // current horizontal column
-  output reg [3:0] player_y; // current vertical row
+  output reg [7:0] ram_addr;
+  output reg [2:0] ram_data;
+  output reg ram_wren;
+  output reg [7:0] rom_addr;
+  output reg [3:0] player_x;
+  output reg [3:0] player_y;
   output reg [7:0] move_count;
   output reg level_won;
   output reg redraw_req;
@@ -57,34 +57,33 @@ module game_fsm (
   output reg [2:0] selected_lvl;
 
   // tile codes
-  parameter TILE_FLOOR       = 3'b000;
-  parameter TILE_WALL        = 3'b001;
-  parameter TILE_GOAL        = 3'b010;
-  parameter TILE_BOX         = 3'b011;
-  parameter TILE_BOX_GOAL    = 3'b100;
-  parameter TILE_PLAYER      = 3'b101;
+  parameter TILE_FLOOR = 3'b000;
+  parameter TILE_WALL = 3'b001;
+  parameter TILE_GOAL = 3'b010;
+  parameter TILE_BOX = 3'b011;
+  parameter TILE_BOX_GOAL = 3'b100;
+  parameter TILE_PLAYER = 3'b101;
   parameter TILE_PLAYER_GOAL = 3'b110;
-  parameter TILE_WATER       = 3'b111;
+  parameter TILE_WATER = 3'b111;
 
-  // number of levels (0..4) and ~3 second win screen delay at 50 MHz (overridden in sim)
-  parameter MAX_LVL   = 3'd4;
-  parameter WIN_DELAY = 28'd150_000_000;
+  parameter MAX_LVL = 3'd4;
+  parameter WIN_DELAY = 28'd150_000_000; // 3 sec at 50MHz
 
-  // FSM states
-  parameter S_WAIT_INPUT   = 4'd0;
-  parameter S_READ_ADJ1    = 4'd1;
-  parameter S_WAIT_ADJ1    = 4'd2;
-  parameter S_EVAL_ADJ1    = 4'd3;
-  parameter S_READ_ADJ2    = 4'd4;
-  parameter S_WAIT_ADJ2    = 4'd5;
-  parameter S_EVAL_ADJ2    = 4'd6;
-  parameter S_WRITE_OLD    = 4'd7;
+  // states
+  parameter S_WAIT_INPUT = 4'd0;
+  parameter S_READ_ADJ1 = 4'd1;
+  parameter S_WAIT_ADJ1 = 4'd2;
+  parameter S_EVAL_ADJ1 = 4'd3;
+  parameter S_READ_ADJ2 = 4'd4;
+  parameter S_WAIT_ADJ2 = 4'd5;
+  parameter S_EVAL_ADJ2 = 4'd6;
+  parameter S_WRITE_OLD = 4'd7;
   parameter S_WRITE_PLAYER = 4'd8;
-  parameter S_WRITE_BOX    = 4'd9;
-  parameter S_FINISH_MOVE  = 4'd10;
-  parameter S_WIN          = 4'd11;
-  parameter S_RESET_LVL    = 4'd12;
-  parameter S_MENU         = 4'd13;
+  parameter S_WRITE_BOX = 4'd9;
+  parameter S_FINISH_MOVE = 4'd10;
+  parameter S_WIN = 4'd11;
+  parameter S_RESET_LVL = 4'd12;
+  parameter S_MENU = 4'd13;
 
   reg [3:0] y_Q, Y_D;
   reg signed [3:0] dx, dy;
@@ -96,10 +95,10 @@ module game_fsm (
   reg [8:0] rst_cnt;
   reg [27:0] win_cnt;
 
-  wire [3:0] next_x  = player_x + dx[3:0];
-  wire [3:0] next_y  = player_y + dy[3:0];
-  wire [3:0] next2_x = next_x   + dx[3:0];
-  wire [3:0] next2_y = next_y   + dy[3:0];
+  wire [3:0] next_x = player_x + dx[3:0];
+  wire [3:0] next_y = player_y + dy[3:0];
+  wire [3:0] next2_x = next_x + dx[3:0];
+  wire [3:0] next2_y = next_y + dy[3:0];
 
   always @(*)
   begin: state_table
@@ -113,7 +112,6 @@ module game_fsm (
       end
 
       S_WAIT_INPUT: begin
-        // redraw_req is checked too since vga_busy goes high one cycle after it
         if (!vga_busy && !redraw_req)
         begin
           if (exit_lvl)
@@ -125,7 +123,7 @@ module game_fsm (
         end
       end
 
-      S_READ_ADJ1: begin // 2 cycles needed for ram_addr register + synchronous map_ram read
+      S_READ_ADJ1: begin
         Y_D = S_WAIT_ADJ1;
       end
 
@@ -139,7 +137,7 @@ module game_fsm (
         else if (ram_q == TILE_BOX || ram_q == TILE_BOX_GOAL)
           Y_D = S_READ_ADJ2;
         else
-          Y_D = S_WAIT_INPUT; // WALL or WATER (blocked)
+          Y_D = S_WAIT_INPUT;
       end
 
       S_READ_ADJ2: begin
@@ -154,7 +152,7 @@ module game_fsm (
         if (ram_q == TILE_FLOOR || ram_q == TILE_GOAL)
           Y_D = S_WRITE_OLD;
         else
-          Y_D = S_WAIT_INPUT; // WALL, WATER, BOX, or BOX_GOAL (blocked)
+          Y_D = S_WAIT_INPUT;
       end
 
       S_WRITE_OLD: begin
@@ -208,51 +206,50 @@ module game_fsm (
   begin: datapath_regs
     if (Reset_n == 1'b0)
     begin
-      // KEY0 starts in the level select menu and triggers initial menu draw
-      y_Q            <= S_MENU;
-      ram_addr       <= 8'd0;
-      ram_data       <= 3'd0;
-      ram_wren       <= 1'b0;
-      rom_addr       <= 8'd0;
-      player_x       <= init_x;
-      player_y       <= init_y;
-      move_count     <= 8'd0;
-      level_won      <= 1'b0;
-      menu_active    <= 1'b1;
-      selected_lvl   <= 3'd0;
-      redraw_req     <= 1'b1;
-      dx             <= 4'sd0;
-      dy             <= 4'sd0;
+      y_Q <= S_MENU;
+      ram_addr <= 8'd0;
+      ram_data <= 3'd0;
+      ram_wren <= 1'b0;
+      rom_addr <= 8'd0;
+      player_x <= init_x;
+      player_y <= init_y;
+      move_count <= 8'd0;
+      level_won <= 1'b0;
+      menu_active <= 1'b1;
+      selected_lvl <= 3'd0;
+      redraw_req <= 1'b1;
+      dx <= 4'sd0;
+      dy <= 4'sd0;
       player_on_goal <= 1'b0;
-      is_push        <= 1'b0;
-      adj1_tile      <= TILE_FLOOR;
-      adj2_tile      <= TILE_FLOOR;
-      boxes_on_goal  <= 3'd0;
-      rst_cnt        <= 9'd0;
-      win_cnt        <= 28'd0;
+      is_push <= 1'b0;
+      adj1_tile <= TILE_FLOOR;
+      adj2_tile <= TILE_FLOOR;
+      boxes_on_goal <= 3'd0;
+      rst_cnt <= 9'd0;
+      win_cnt <= 28'd0;
     end
     else
     begin
-      y_Q         <= Y_D;
-      level_won   <= (Y_D == S_WIN);
+      y_Q <= Y_D;
+      level_won <= (Y_D == S_WIN);
       menu_active <= (Y_D == S_MENU);
-      ram_wren    <= 1'b0;
-      redraw_req  <= 1'b0;
+      ram_wren <= 1'b0;
+      redraw_req <= 1'b0;
 
       case (y_Q)
         S_MENU: begin
           if (!vga_busy && !redraw_req) begin
             if (confirm_lvl) begin
               rom_addr <= 8'd0;
-              rst_cnt  <= 9'd0;
+              rst_cnt <= 9'd0;
             end
             else if (move_up) begin
               selected_lvl <= (selected_lvl == 3'd0) ? MAX_LVL : (selected_lvl - 3'd1);
-              redraw_req   <= 1'b1;
+              redraw_req <= 1'b1;
             end
             else if (move_down) begin
               selected_lvl <= (selected_lvl == MAX_LVL) ? 3'd0 : (selected_lvl + 3'd1);
-              redraw_req   <= 1'b1;
+              redraw_req <= 1'b1;
             end
           end
         end
@@ -262,14 +259,14 @@ module game_fsm (
             if (exit_lvl) begin
               move_count <= 8'd0;
               redraw_req <= 1'b1;
-              dx         <= 4'sd0;
-              dy         <= 4'sd0;
+              dx <= 4'sd0;
+              dy <= 4'sd0;
             end
             else if (reset_lvl) begin
               rom_addr <= 8'd0;
-              rst_cnt  <= 9'd0;
-              dx       <= 4'sd0;
-              dy       <= 4'sd0;
+              rst_cnt <= 9'd0;
+              dx <= 4'sd0;
+              dy <= 4'sd0;
             end
             else if (move_up) begin
               dx <= 4'sd0;
@@ -335,7 +332,6 @@ module game_fsm (
           ram_data <= (adj2_tile == TILE_GOAL) ? TILE_BOX_GOAL : TILE_BOX;
           ram_wren <= 1'b1;
 
-          // track how many boxes are sitting on goal tiles
           if (adj1_tile == TILE_BOX && adj2_tile == TILE_GOAL)
             boxes_on_goal <= boxes_on_goal + 3'd1;
           else if (adj1_tile == TILE_BOX_GOAL && adj2_tile == TILE_FLOOR)
@@ -343,25 +339,25 @@ module game_fsm (
         end
 
         S_FINISH_MOVE: begin
-          player_x       <= next_x;
-          player_y       <= next_y;
+          player_x <= next_x;
+          player_y <= next_y;
           player_on_goal <= (adj1_tile == TILE_GOAL || adj1_tile == TILE_BOX_GOAL);
-          move_count     <= move_count + 8'd1;
-          redraw_req     <= 1'b1;
-          win_cnt        <= 28'd0;
+          move_count <= move_count + 8'd1;
+          redraw_req <= 1'b1;
+          win_cnt <= 28'd0;
         end
 
         S_WIN: begin
           if (!vga_busy && !redraw_req) begin
             if (exit_lvl || win_cnt >= WIN_DELAY) begin
-              win_cnt    <= 28'd0;
+              win_cnt <= 28'd0;
               move_count <= 8'd0;
               redraw_req <= 1'b1;
             end
             else if (reset_lvl) begin
               rom_addr <= 8'd0;
-              rst_cnt  <= 9'd0;
-              win_cnt  <= 28'd0;
+              rst_cnt <= 9'd0;
+              win_cnt <= 28'd0;
             end
             else begin
               win_cnt <= win_cnt + 28'd1;
@@ -370,7 +366,7 @@ module game_fsm (
         end
 
         S_RESET_LVL: begin
-          // pipelined copy from synchronous level_rom[selected_lvl][0..255] -> map_ram[0..255]
+          // copy rom to ram
           if (rst_cnt < 9'd255)
             rom_addr <= rst_cnt[7:0] + 8'd1;
 
@@ -381,13 +377,13 @@ module game_fsm (
           end
 
           if (rst_cnt == 9'd257) begin
-            player_x       <= init_x;
-            player_y       <= init_y;
+            player_x <= init_x;
+            player_y <= init_y;
             player_on_goal <= 1'b0;
-            move_count     <= 8'd0;
-            boxes_on_goal  <= 3'd0;
-            redraw_req     <= 1'b1;
-            rst_cnt        <= 9'd0;
+            move_count <= 8'd0;
+            boxes_on_goal <= 3'd0;
+            redraw_req <= 1'b1;
+            rst_cnt <= 9'd0;
           end
           else begin
             rst_cnt <= rst_cnt + 9'd1;
