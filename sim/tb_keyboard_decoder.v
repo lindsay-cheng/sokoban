@@ -1,6 +1,5 @@
 `timescale 1ns / 1ps
 
-// testbench for keyboard_decoder
 module tb_keyboard_decoder;
 
   reg Clock;
@@ -27,11 +26,9 @@ module tb_keyboard_decoder;
     .exit_lvl(exit_lvl)
   );
 
-  // 50 MHz clock (20 ns period)
   initial Clock = 1'b0;
   always #10 Clock = ~Clock;
 
-  // send one scan code byte and check outputs on the next two clocks
   task send_and_check;
     input [7:0] byte_val;
     input [6:0] expected;
@@ -71,24 +68,20 @@ module tb_keyboard_decoder;
     #35;
     Reset_n = 1'b1;
 
-    // W press then release (0xF0, 0x1D)
     send_and_check(8'h1D, 7'b1000000, "W_make");
     send_and_check(8'hF0, 7'b0000000, "W_break_prefix");
     send_and_check(8'h1D, 7'b0000000, "W_break_code");
 
-    // A press then release
     send_and_check(8'h1C, 7'b0100000, "A_make");
     send_and_check(8'hF0, 7'b0000000, "A_break_prefix");
     send_and_check(8'h1C, 7'b0000000, "A_break_code");
 
-    // S, D, R, Enter, Esc presses
     send_and_check(8'h1B, 7'b0010000, "S_make");
     send_and_check(8'h23, 7'b0001000, "D_make");
     send_and_check(8'h2D, 7'b0000100, "R_make");
     send_and_check(8'h5A, 7'b0000010, "Enter_make");
     send_and_check(8'h76, 7'b0000001, "Esc_make");
 
-    // unrecognized key should produce no pulse
     send_and_check(8'h59, 7'b0000000, "Shift_ignored");
 
     if (errors == 0)

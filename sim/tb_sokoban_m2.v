@@ -1,7 +1,5 @@
 `timescale 1ns / 1ps
 
-// end-to-end Milestone 2 integration testbench:
-// keyboard_decoder -> game_fsm -> map_ram/level1_rom -> vga_renderer -> vga_adapter
 module tb_sokoban_m2;
 
   reg CLOCK_50;
@@ -142,11 +140,9 @@ module tb_sokoban_m2;
   defparam u_vga.COLOR_DEPTH = 6;
   defparam u_vga.BACKGROUND_IMAGE = "./mif/black.mif";
 
-  // 50 MHz clock (20 ns period)
   initial CLOCK_50 = 1'b0;
   always #10 CLOCK_50 = ~CLOCK_50;
 
-  // count plotted pixels per redraw
   always @(posedge CLOCK_50)
   begin
     if (Reset_n == 1'b0)
@@ -157,7 +153,6 @@ module tb_sokoban_m2;
       frame_pixels <= frame_pixels + 1;
   end
 
-  // capture VGA_R/G/B/HS/VS/BLANK_N on VGA_CLK when capturing_vga == 1
   always @(posedge VGA_CLK)
   begin
     if (capturing_vga == 1)
@@ -169,7 +164,6 @@ module tb_sokoban_m2;
     end
   end
 
-  // send one PS/2 byte for 1 clock cycle
   task send_ps2_byte;
     input [7:0] code;
     begin
@@ -181,7 +175,6 @@ module tb_sokoban_m2;
     end
   endtask
 
-  // send make + break (0xF0 + code)
   task press_key;
     input [7:0] code;
     begin
@@ -240,33 +233,27 @@ module tb_sokoban_m2;
     #55;
     Reset_n = 1'b1;
 
-    // 1. Initial reset draws menu, then Enter loads Level 1
     wait_redraw("init_menu");
     press_key(8'h5A);
     wait_redraw("init_reset");
     check_player(4'd7, 4'd5, 8'd0, "init_reset");
 
-    // 2. Press S -> move down (7,5) -> (7,6), triggers redraw
     press_key(8'h1B);
     wait_redraw("move_S_1");
     check_player(4'd7, 4'd6, 8'd1, "move_S_1");
 
-    // 3. Press D -> water at (8,6), blocked, no move or redraw
     press_key(8'h23);
     #200;
     check_player(4'd7, 4'd6, 8'd1, "water_D_blocked");
 
-    // 4. Press A -> move left (7,6) -> (6,6), triggers redraw
     press_key(8'h1C);
     wait_redraw("move_A_2");
     check_player(4'd6, 4'd6, 8'd2, "move_A_2");
 
-    // 5. Press R -> reset level, restores player to (7,5) and redraws
     press_key(8'h2D);
     wait_redraw("reset_R");
     check_player(4'd7, 4'd5, 8'd0, "reset_R");
 
-    // 6. Capture one complete 640x480 VGA frame from vga_adapter signals
     vga_fd = $fopen("sim_vga_frame.txt", "w");
     @(negedge VGA_VS);
     capturing_vga = 1;
