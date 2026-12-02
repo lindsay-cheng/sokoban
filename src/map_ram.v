@@ -13,17 +13,17 @@ module map_ram (
   input wire wren;
   output reg [2:0] q;
 
-  // infer M10K block RAM in Quartus initialized from level1.mif
+  // for Quartus
   (* ramstyle = "M10K", ram_init_file = "./mif/level1.mif" *) reg [2:0] mem [0:255];
 
-`ifdef SIMULATION //compiler switch to use level1.mif
+`ifdef SIMULATION //compiler switch 
   initial begin
     $readmemh("mif/level1.hex", mem);
   end
 `endif
 
-  // synchronous write and synchronous read (1-cycle read latency)
-  always @(posedge clock) //updates memory on second clock edge
+  // synchronous write and read
+  always @(posedge clock) 
   begin
     if (wren == 1'b1)
       mem[address] <= data;
